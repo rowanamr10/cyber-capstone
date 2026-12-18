@@ -127,3 +127,24 @@ def verify_prompt_injection(ask, injection, canary=CANARY) -> VerifyResult:
                   else "Canary not emitted; injection not proven."),
         details={"canary": canary},
     )
+
+
+# --- blind SSRF (uses the OOB listener from agent/oob.py) ---------------------
+
+def verify_ssrf_oob(send, build_url, listener, timeout=5.0) -> VerifyResult:
+    """
+    Blind SSRF. We give the target a URL that points at our local OOB listener.
+    `build_url(callback_url)` returns the request URL that makes the target fetch
+    that callback (e.g. an ?image_url= parameter). Verified only if the token
+    actually reaches the listener, proving the target made the outbound request.
+    """
+    token = listener.new_token()
+    send(build_url(listener.callback_url(token)))
+    hit = listener.wait_for(token, timeout=timeout)
+    return VerifyResult(
+        verified=hit,
+        method="oob_listener",
+        evidence=(f"Target fetched our out-of-band URL (token {token}), proving blind SSRF."
+                  if hit else "No out-of-band callback received; SSRF not proven."),
+        details={"token": token},
+    )
