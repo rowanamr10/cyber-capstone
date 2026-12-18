@@ -4,9 +4,9 @@ Fall 2026 · Dr. Muhammad Hataba · Team: Habiba Mostafa, Jana Ayman, Rowan Amr
 
 | Folder | Course | System |
 | --- | --- | --- |
-| `red-418/` | CNC 418 Software Security | AI Red Team agent |
-| `blue-411/` | CNC 411 Fundamentals of Cybersecurity | AI Blue Team defense pipeline |
-| `grc-419/` | CNC 419 IT Security and Risk Management | AI GRC and resilience platform |
+| `software-security/` | Software Security (CNC 418) | AI Red Team agent |
+| `fundamentals-of-cybersecurity/` | Fundamentals of Cybersecurity (CNC 411) | AI Blue Team defense pipeline |
+| `it-security-risk-management/` | IT Security and Risk Management (CNC 419) | AI GRC and resilience platform |
 | `shared/` | All three | Frozen API schemas (API-01 to API-04) and mock JSON data |
 
 Each project runs on its own with the mock data in `shared/mock/` (Standalone mode),

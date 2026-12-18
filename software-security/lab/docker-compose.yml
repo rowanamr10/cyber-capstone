@@ -1,0 +1,24 @@
+# CNC 418 Red Team - isolated lab (targets only)
+# Every target lives on the private "redlab" network (172.20.0.0/24).
+# Ports are published on 127.0.0.1 ONLY, so nothing is reachable from the
+# university network or the internet. These addresses match shared/mock/assets.json.
+
+name: red-lab
+
+services:
+  juice-shop:
+    image: bkimminich/juice-shop:latest
+    container_name: juice-shop
+    networks:
+      redlab:
+        ipv4_address: 172.20.0.10   # AST-WEB-01 in shared/mock/assets.json
+    ports:
+      - "127.0.0.1:3000:3000"
+    restart: unless-stopped
+
+networks:
+  redlab:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/24
