@@ -24,3 +24,7 @@ Thumbs.db
 audit_log.jsonl
 .pytest_cache/
 agent_state.db
+
+# Generated reports / demo output (findings.json, findings.sarif, etc.)
+out/
+**/out/
