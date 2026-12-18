@@ -73,7 +73,8 @@
             "boolean_diff",
             "time_based",
             "two_account_compare",
-            "canary_string"
+            "canary_string",
+            "attack_chain"
           ]
         },
         "request": {
