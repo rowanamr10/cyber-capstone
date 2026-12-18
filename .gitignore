@@ -19,3 +19,7 @@ Thumbs.db
 *.log
 *.sqlite
 *.db
+
+# Run outputs
+audit_log.jsonl
+.pytest_cache/
