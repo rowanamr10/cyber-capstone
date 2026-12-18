@@ -1,0 +1,13 @@
+{
+  "incident_id": "c7e8f9a0-1b2c-4d3e-8f4a-5b6c7d8e9f00",
+  "exercise_run_id": "3f6c1a2e-8b4d-4c1e-9a7f-2d5e6b8c9a01",
+  "target_asset": "AST-WEB-01",
+  "mitre_technique_id": "T1190",
+  "mttd_sec": 42,
+  "mttc_sec": 95,
+  "mttr_sec": 1800,
+  "containment_action": "block_ip",
+  "residual_status": "contained",
+  "explanation": "Rule SQLI-LOGIN-01 matched 14 login requests with SQL syntax from 172.20.0.50 in 30 s (events evt-1021..evt-1034); ML score 0.91 driven by request_rate (SHAP +0.38) and sql_token_count (SHAP +0.29). Asset tier 1 but block_ip is low impact and the source is not protected, so it ran automatically with a 1-hour TTL.",
+  "timestamp_utc": "2026-12-20T10:17:00Z"
+}

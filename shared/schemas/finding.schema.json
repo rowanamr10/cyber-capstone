@@ -1,0 +1,126 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "finding.schema.json",
+  "title": "API-03 Verified finding (Red -> GRC, Blue). POST /api/v1/findings. SARIF 2.1.0 is exported alongside this JSON.",
+  "type": "object",
+  "required": [
+    "finding_id",
+    "exercise_run_id",
+    "target_asset",
+    "cwe_id",
+    "stride_category",
+    "mitre_technique_id",
+    "cvss_vector",
+    "exploit_status",
+    "verified_poc",
+    "chain_steps",
+    "timestamp_utc"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "finding_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "exercise_run_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "target_asset": {
+      "type": "string",
+      "pattern": "^AST-[A-Z0-9-]+$",
+      "description": "Same asset_id used by all three systems"
+    },
+    "cwe_id": {
+      "type": "string",
+      "pattern": "^CWE-[0-9]+$"
+    },
+    "stride_category": {
+      "enum": [
+        "Spoofing",
+        "Tampering",
+        "Repudiation",
+        "Information Disclosure",
+        "Denial of Service",
+        "Elevation of Privilege"
+      ]
+    },
+    "mitre_technique_id": {
+      "type": "string",
+      "pattern": "^T[0-9]{4}(\\.[0-9]{3})?$"
+    },
+    "cvss_vector": {
+      "type": "string",
+      "pattern": "^CVSS:3\\.1/"
+    },
+    "exploit_status": {
+      "const": "verified",
+      "description": "Only verified findings may be sent (anti-hallucination gate M04-03)"
+    },
+    "verified_poc": {
+      "type": "object",
+      "required": [
+        "verification_method",
+        "request",
+        "evidence"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "verification_method": {
+          "enum": [
+            "headless_browser_callback",
+            "oob_listener",
+            "boolean_diff",
+            "time_based",
+            "two_account_compare",
+            "canary_string"
+          ]
+        },
+        "request": {
+          "type": "string",
+          "description": "Exact request to reproduce the exploit"
+        },
+        "evidence": {
+          "type": "string",
+          "description": "What the verifier observed"
+        }
+      }
+    },
+    "chain_steps": {
+      "type": "array",
+      "minItems": 1,
+      "description": "Ordered steps. A single-step finding has one step; a chain has 2 or more.",
+      "items": {
+        "type": "object",
+        "required": [
+          "step",
+          "description",
+          "cwe_id",
+          "evidence"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "step": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "description": {
+            "type": "string"
+          },
+          "cwe_id": {
+            "type": "string",
+            "pattern": "^CWE-[0-9]+$"
+          },
+          "evidence": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "timestamp_utc": {
+      "type": "string",
+      "format": "date-time",
+      "description": "UTC, ISO 8601, ends with Z, e.g. 2026-12-20T10:15:00Z"
+    }
+  }
+}

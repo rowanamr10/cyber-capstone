@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "asset_profile.schema.json",
+  "title": "API-01 Asset profile (GRC -> Red, Blue). GET /api/v1/assets/profile returns an array of these.",
+  "type": "object",
+  "required": [
+    "asset_id",
+    "hostname",
+    "ip_or_url",
+    "criticality_tier",
+    "mtd_minutes",
+    "rpo_minutes",
+    "applicable_standards"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "asset_id": {
+      "type": "string",
+      "pattern": "^AST-[A-Z0-9-]+$",
+      "description": "Same asset_id used by all three systems"
+    },
+    "hostname": {
+      "type": "string"
+    },
+    "ip_or_url": {
+      "type": "string"
+    },
+    "criticality_tier": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 4,
+      "description": "1 = most critical, 4 = least"
+    },
+    "mtd_minutes": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "rpo_minutes": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "applicable_standards": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "UTC, ISO 8601, ends with Z, e.g. 2026-12-20T10:15:00Z"
+    }
+  }
+}

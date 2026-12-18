@@ -1,0 +1,30 @@
+{
+  "finding_id": "b1d2c3e4-5f60-4a7b-8c9d-0e1f2a3b4c5d",
+  "exercise_run_id": "3f6c1a2e-8b4d-4c1e-9a7f-2d5e6b8c9a01",
+  "target_asset": "AST-WEB-01",
+  "cwe_id": "CWE-639",
+  "stride_category": "Elevation of Privilege",
+  "mitre_technique_id": "T1190",
+  "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:N",
+  "exploit_status": "verified",
+  "verified_poc": {
+    "verification_method": "two_account_compare",
+    "request": "GET /rest/basket/2 with user A's token",
+    "evidence": "Response returned user B's basket (basket owner id 2 != token user id 1)"
+  },
+  "chain_steps": [
+    {
+      "step": 1,
+      "description": "SQL injection on login bypasses authentication as a normal user",
+      "cwe_id": "CWE-89",
+      "evidence": "Boolean diff: true-condition login returned a JWT, false-condition returned 401"
+    },
+    {
+      "step": 2,
+      "description": "Token from step 1 used to read another user's basket (IDOR)",
+      "cwe_id": "CWE-639",
+      "evidence": "Two-account compare: basket of user 2 returned to user 1"
+    }
+  ],
+  "timestamp_utc": "2026-12-20T10:15:00Z"
+}

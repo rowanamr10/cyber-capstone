@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "incident.schema.json",
+  "title": "API-04 Incident record (Blue -> GRC). POST /api/v1/incidents",
+  "type": "object",
+  "required": [
+    "incident_id",
+    "exercise_run_id",
+    "target_asset",
+    "mitre_technique_id",
+    "mttd_sec",
+    "mttc_sec",
+    "mttr_sec",
+    "containment_action",
+    "residual_status",
+    "explanation",
+    "timestamp_utc"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "incident_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "exercise_run_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "target_asset": {
+      "type": "string",
+      "pattern": "^AST-[A-Z0-9-]+$",
+      "description": "Same asset_id used by all three systems"
+    },
+    "mitre_technique_id": {
+      "type": "string",
+      "pattern": "^T[0-9]{4}(\\.[0-9]{3})?$"
+    },
+    "mttd_sec": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "alert time - attack start"
+    },
+    "mttc_sec": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "containment confirmed - alert time"
+    },
+    "mttr_sec": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "incident resolved - alert time"
+    },
+    "containment_action": {
+      "enum": [
+        "block_ip",
+        "isolate_host",
+        "disable_account",
+        "none_pending_approval",
+        "none"
+      ]
+    },
+    "residual_status": {
+      "enum": [
+        "contained",
+        "mitigated",
+        "open",
+        "pending_approval"
+      ]
+    },
+    "explanation": {
+      "type": "string",
+      "description": "XAI explanation: evidence behind the detection and action (M01-05, M06-03)"
+    },
+    "timestamp_utc": {
+      "type": "string",
+      "format": "date-time",
+      "description": "UTC, ISO 8601, ends with Z, e.g. 2026-12-20T10:15:00Z"
+    }
+  }
+}

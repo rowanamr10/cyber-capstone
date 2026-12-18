@@ -1,0 +1,21 @@
+# Secrets: never commit these
+.env
+*.pem
+*.key
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Editors / OS
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
+
+# Data and logs produced while running
+*.log
+*.sqlite
+*.db

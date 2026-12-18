@@ -1,0 +1,82 @@
+[
+  {
+    "asset_id": "AST-WEB-01",
+    "hostname": "shop.lab.local",
+    "ip_or_url": "http://172.20.0.10:3000",
+    "criticality_tier": 1,
+    "mtd_minutes": 240,
+    "rpo_minutes": 15,
+    "applicable_standards": [
+      "PCI-DSS",
+      "GDPR",
+      "Egypt PDPL",
+      "ISO/IEC 27001"
+    ],
+    "updated_at": "2026-12-18T09:00:00Z"
+  },
+  {
+    "asset_id": "AST-API-01",
+    "hostname": "api.lab.local",
+    "ip_or_url": "http://172.20.0.11:8080",
+    "criticality_tier": 2,
+    "mtd_minutes": 480,
+    "rpo_minutes": 60,
+    "applicable_standards": [
+      "PCI-DSS",
+      "ISO/IEC 27001"
+    ],
+    "updated_at": "2026-12-18T09:00:00Z"
+  },
+  {
+    "asset_id": "AST-BOT-01",
+    "hostname": "chatbot.lab.local",
+    "ip_or_url": "http://172.20.0.12:5000",
+    "criticality_tier": 3,
+    "mtd_minutes": 1440,
+    "rpo_minutes": 240,
+    "applicable_standards": [
+      "ISO/IEC 42001",
+      "GDPR",
+      "Egypt PDPL"
+    ],
+    "updated_at": "2026-12-18T09:00:00Z"
+  },
+  {
+    "asset_id": "AST-DC-01",
+    "hostname": "dc01.corp.lab.local",
+    "ip_or_url": "10.10.0.5",
+    "criticality_tier": 1,
+    "mtd_minutes": 120,
+    "rpo_minutes": 30,
+    "applicable_standards": [
+      "ISO/IEC 27001",
+      "NIST SP 800-53"
+    ],
+    "updated_at": "2026-12-18T09:00:00Z"
+  },
+  {
+    "asset_id": "AST-LNX-01",
+    "hostname": "app-srv01.lab.local",
+    "ip_or_url": "10.10.0.20",
+    "criticality_tier": 3,
+    "mtd_minutes": 720,
+    "rpo_minutes": 120,
+    "applicable_standards": [
+      "ISO/IEC 27001"
+    ],
+    "updated_at": "2026-12-18T09:00:00Z"
+  },
+  {
+    "asset_id": "AST-FW-01",
+    "hostname": "fgt01.lab.local",
+    "ip_or_url": "10.10.0.1",
+    "criticality_tier": 1,
+    "mtd_minutes": 60,
+    "rpo_minutes": 60,
+    "applicable_standards": [
+      "ISO/IEC 27001",
+      "PCI-DSS"
+    ],
+    "updated_at": "2026-12-18T09:00:00Z"
+  }
+]

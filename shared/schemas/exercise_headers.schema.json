@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "exercise_headers.schema.json",
+  "title": "API-02 Exercise tags on every Red request (headers) and on Blue events (fields). Used only for correlation and scoring, removed before ML features (DEP-02).",
+  "type": "object",
+  "required": [
+    "X-Exercise-Run-ID",
+    "X-Attack-Stage"
+  ],
+  "properties": {
+    "X-Exercise-Run-ID": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "X-Attack-Stage": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Step number in the attack chain"
+    }
+  }
+}
