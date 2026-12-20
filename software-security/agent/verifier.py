@@ -45,12 +45,18 @@ def verify_sqli_boolean(send, build_url, true_payload, false_payload,
     same_status = r_true.status_code == r_false.status_code
     # "true" returns data, "false" returns much less (or the marker disappears)
     if baseline_marker is not None:
+        # A distinctive marker (e.g. the JWT only a successful auth returns) is
+        # proof on its own, so we do NOT require equal status codes here: a real
+        # failed login legitimately answers 401 while the bypass answers 200.
         differs = (baseline_marker in r_true.text) and (baseline_marker not in r_false.text)
         measure = f"marker '{baseline_marker}' present on TRUE, absent on FALSE"
+        verified = differs
     else:
+        # The length heuristic can be faked by an error page, so it still
+        # requires the same status code on both requests.
         differs = len_true > 0 and len_false < len_true * 0.5
         measure = f"body length TRUE={len_true} vs FALSE={len_false}"
-    verified = same_status and differs
+        verified = same_status and differs
     return VerifyResult(
         verified=verified,
         method="boolean_diff",
