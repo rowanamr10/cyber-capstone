@@ -108,7 +108,7 @@ def rule_sudo_shell_then_cron(events):
                       and timedelta(0) <= _t(e) - _t(s) <= timedelta(seconds=CRON_AFTER_SHELL_S)]
             if recent:
                 alerts.append(_alert("CRON-PERSIST-01", "T1053.003", [recent[-1], e],
-                                     f"crontab changed on {e['host_id']} (auditd key cron_change, auid {e['user']}) "
+                                     f"crontab changed on {e['host_id']} by user {e['user']} (auditd / syslog) "
                                      f"{int((_t(e) - _t(recent[-1])).total_seconds())} s after a sudo root shell. "
                                      f"Cron edit right after privilege escalation = persistence."))
     return alerts

@@ -1,0 +1,42 @@
+# docker compose run --rm blue                    the whole pipeline on simulated logs
+# docker compose --profile lab up -d --build      the live Linux lab (isolated network, no internet)
+services:
+  blue:
+    build:
+      context: ..
+      dockerfile: fundamentals-of-cybersecurity/Dockerfile
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      - ./out:/app/fundamentals-of-cybersecurity/out
+      - ../software-security/out:/app/software-security/out:ro   # Red findings for the PoC re-test
+
+  target:
+    profiles: [lab]
+    build: ./lab
+    image: bluelab
+    hostname: app-srv01          # = AST-LNX-01 in the GRC asset list
+    command: ["sh", "/start.sh"]
+    cap_add: [NET_ADMIN]         # so SOAR can isolate it with nftables
+    volumes:
+      - ./out/lab:/var/log/lab
+    networks:
+      bluelab:
+        ipv4_address: 10.10.0.20
+
+  attacker:
+    profiles: [lab]
+    image: bluelab
+    command: ["sleep", "infinity"]
+    depends_on: [target]
+    networks:
+      bluelab:
+        ipv4_address: 10.10.0.66
+
+networks:
+  bluelab:
+    internal: true
+    ipam:
+      config:
+        - subnet: 10.10.0.0/24
