@@ -1,0 +1,1 @@
+type=SYSCALL msg=audit(1797760935.123:501): arch=c000003e syscall=257 success=yes exit=3 uid=0 auid=1001 comm="crontab" exe="/usr/bin/crontab" key="cron_change"
