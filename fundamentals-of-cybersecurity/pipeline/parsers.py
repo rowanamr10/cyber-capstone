@@ -97,6 +97,7 @@ _SYSLOG = re.compile(r"^(\w{3} +\d{1,2} \d{2}:\d{2}:\d{2}) (\S+) (\w+)(?:\[\d+\]
 _SSH = re.compile(r"(Failed|Accepted) (?:password|publickey) for (?:invalid user )?(\S+) from (\S+)")
 _SUDO = re.compile(r"^(\S+) : .*COMMAND=(.*)$")
 _ARP = re.compile(r"changed ethernet address (\S+) (\S+) \((\S+)\)")
+_CRONTAB = re.compile(r"^\((\S+)\) REPLACE \(")
 
 
 def parse_linux_auth(line, year=DEFAULT_YEAR):
@@ -119,6 +120,12 @@ def parse_linux_auth(line, year=DEFAULT_YEAR):
             return None
         return _event(ts, "linux", "sudo", host, line, user=s.group(1),
                       process=s.group(2).strip(), mitre_hint="T1548.003")
+    if prog == "crontab":  # a saved crontab, seen in syslog on hosts without auditd (containers)
+        s = _CRONTAB.search(msg)
+        if not s:
+            return None
+        return _event(ts, "linux", "cron_change", host, line, user=s.group(1), process="crontab",
+                      mitre_hint="T1053.003")
     if prog == "arpwatch":  # gateway IP now answers from a new MAC = ARP cache poisoning sign
         s = _ARP.search(msg)
         if not s:

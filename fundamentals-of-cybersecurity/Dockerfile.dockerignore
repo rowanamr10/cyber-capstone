@@ -1,0 +1,7 @@
+*
+!shared
+!fundamentals-of-cybersecurity
+**/out
+**/__pycache__
+**/.pytest_cache
+**/.env

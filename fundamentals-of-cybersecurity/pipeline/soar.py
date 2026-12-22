@@ -18,7 +18,8 @@ from pipeline.triage import ASSETS, BY_ID, ROOT
 
 POLICY = ROOT / "knowledge" / "soar_policy.json"
 EXPIRING = ("block_ip", "isolate_host")  # a disabled account is re-enabled only by a human
-OPEN = ("active", "pending_approval", "dry_run")
+# Not asked again for the same target. "failed", "expired" and "rolled_back" may be tried again.
+SETTLED = ("active", "pending_approval", "dry_run", "manual", "refused", "rejected")
 _ACCOUNT = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._$-]{0,63}")
 
 
@@ -73,7 +74,7 @@ class Soar:
         context = context or {}
         incident = context.get("incident_id")
         for old in self.actions:
-            if (old["intent"], old["target"]) == (intent, target) and old["status"] in OPEN:
+            if (old["intent"], old["target"]) == (intent, target) and old["status"] in SETTLED:
                 if incident and incident not in old["incidents"]:
                     old["incidents"].append(incident)  # one action can contain two incidents
                 return old  # already done or already waiting

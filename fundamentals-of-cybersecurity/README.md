@@ -1,55 +1,81 @@
 # Fundamentals of Cybersecurity (CNC 411): AI Blue Team defense pipeline
 
-Collects logs from firewalls (FortiGate, Cisco ASA), Windows/AD and Linux, normalizes them into one
-event format, detects attacks with rules + ML, explains every alert, and contains threats safely (SOAR).
-Sends incident records (MTTD/MTTC/MTTR) to GRC via API-04 (`shared/schemas/incident.schema.json`).
+Collects logs from two firewalls (FortiGate, Cisco ASA), Windows/AD and Linux, turns them into one event
+format, detects multi-stage attacks with rules and ML, explains every alert, contains threats safely
+(SOAR), and reports MTTD/MTTC/MTTR to GRC.
 
-## Layout (grows step by step)
-- `schemas/event.schema.json` – unified event format every parser outputs (SRS M05-04)
-- `samples/raw/` – small example raw logs, one file per source
-- `pipeline/parsers.py` – one parser per source (FortiGate, Cisco ASA, Windows, Linux syslog, auditd)
-- `pipeline/normalize.py` – asset mapping, schema validation, dead-letter
-- `pipeline/simulate.py` – generates benign + 3 multi-stage attack scenarios as raw vendor logs + `ground_truth.json`
-- `pipeline/labels.py` – labels events from ground truth (window + attacker indicators), scenario split, strips exercise_run_id before ML (DEP-02)
-- `pipeline/rules.py` – correlation rules with evidence: spraying, SSH brute force, Kerberoasting, ARP poisoning, sudo shell, cron persistence (M06-01)
-- `pipeline/features.py` – behaviour numbers per source over 60 s; never IPs, names or exercise_run_id
-- `pipeline/ml.py` – Random Forest (known attacks) + Isolation Forest (trained on normal only, for unseen ones), SHAP explanations (M06-02, M06-03). Only "high" confidence may later act without a human
+## Architecture
 
-- `pipeline/evaluate.py` – confusion matrix (rules / ML / hybrid), threshold sweep, noisy and changed-attack tests (M06-05, E02-01). Results: [EVALUATION.md](EVALUATION.md)
-- `pipeline/triage.py` + `knowledge/attack_playbooks.json` – groups alerts into incidents, severity from GRC asset tier, retrieves ATT&CK playbooks, writes briefs, rejects AI summaries that cite evidence that does not exist (M06-04)
-- `pipeline/llm.py` – optional Claude summary (`--llm`); log lines are treated as untrusted data
+```
+FortiGate  Cisco ASA  Windows/AD  Linux (live Docker lab or replayed)
+     \         |          |          /
+      parsers + unified event schema (bad lines -> dead letter)
+                        |
+        correlation rules  +  Random Forest / Isolation Forest + SHAP
+                        |
+     triage: incidents, MITRE ATT&CK, severity  <---- GRC asset criticality (API-01)
+                        |
+     SOAR: guardrails -> human approval -> block_ip / isolate_host / disable_account
+                        |                          (FortiGate, Cisco, Linux, Windows drivers)
+     incidents + MTTD/MTTC/MTTR  ----> GRC (API-04)      Red findings ----> PoC re-test (WAF)
+```
 
-- `pipeline/soar.py` + `knowledge/soar_policy.json` – containment policy: protected infrastructure, human approval, rate cap, expiry and rollback (M07-02, M07-03)
-- `pipeline/adapters.py` – one driver per vendor (FortiGate REST, Cisco ASA, Linux, Windows) behind three intents (M07-01); `pipeline/mock_fortigate.py` is the lab firewall
+## Prerequisites
 
-- `pipeline/grc.py` – asset profiles from GRC (API-01), links incidents to Red exercise runs (API-02), sends incidents with MTTD/MTTC/MTTR (API-04, M01-05); `pipeline/mock_grc.py` stands in for GRC
-- `pipeline/waf.py` + `knowledge/virtual_patches.json` – re-tests Red PoCs against virtual patches (M07-04)
+- Python 3.12, `pip install -r requirements.txt`
+- Docker Desktop (only for the live lab and the container run)
 
 ## Run
+
 ```
-pip install -r requirements.txt    # once
-python simulate.py                 # -> out/sim/ (raw logs + ground_truth.json)
-python normalize.py --raw out/sim  # -> out/events.jsonl, out/dead_letter.jsonl
-python detect.py                   # simulate + normalize + label + rules -> out/alerts.jsonl
-python ml_detect.py                # train on other days, detect on a new one -> out/ml_alerts.jsonl
-python ml_detect.py --hide network # same, but the models never saw the network attack
-python evaluate.py                 # detection results for the report -> out/evaluation.md
-python triage.py                   # alerts -> incidents + briefs -> out/briefs.md
-python triage.py --llm             # optional: Claude writes the summaries
-python respond.py                  # containment plan: safe actions run, the rest wait for approval
-python respond.py --approve A2 --by <name>    # also --reject / --rollback / --expire
-python respond.py --request block_ip 10.10.0.5   # refused: protected domain controller
-python export.py                   # Red PoC re-test + incidents -> GRC
-python export.py --resolve AST-LNX-01 --by <name>
+python triage.py          # logs -> alerts -> incidents and briefs (out/briefs.md)
+python respond.py         # containment: safe actions run, the rest wait for approval
+python respond.py --approve A4 --by <name>      # also --reject / --rollback / --expire
+python respond.py --request block_ip 10.10.0.5  # refused: protected domain controller
+python export.py          # re-test Red PoCs, send incidents to GRC (run Red's run.py first)
+python export.py --resolve AST-DC-01 --by <name>
+python evaluate.py        # confusion matrix, threshold sweep, drift -> out/evaluation.md
+python dashboard.py       # out/dashboard.html
+python live.py            # replay a day: each attack is detected and contained as it happens
 python -m pytest -q
 ```
 
-`--llm` needs `ant auth login   # or set ANTHROPIC_API_KEY`, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart .
-It costs money, sends the (simulated) log lines to the API, and the default model `claude-opus-5-6`
-(change with `BLUE_LLM_MODEL`) has 30-day data retention. Never use it with real logs.
-- `tests/` – `python -m pytest -q`
+Single steps: `simulate.py`, `normalize.py --raw out/sim`, `detect.py`, `ml_detect.py [--hide network]`.
 
-## SOAR rules (python respond.py)
+## Live Linux lab
+
+An isolated Docker network (no internet) with a target (`app-srv01`, 10.10.0.20) and an attacker (10.10.0.66).
+The target has a weak password on purpose.
+
+```
+docker compose up -d --build target attacker
+python live.py --follow out/lab --apply          # terminal 1: watch and contain
+docker compose exec attacker bash /attack.sh     # terminal 2: SSH brute force -> sudo -> cron
+docker compose down                              # when finished
+```
+
+`--apply` runs the account lock and nftables isolation inside the target. The lab has no FortiGate in the
+network path, so the IP block goes to the mock only. Start a fresh lab (`down`, then `up`) before each run.
+
+`docker compose run --rm blue` runs the batch pipeline in a container.
+
+## Optional AI summaries
+
+`python triage.py --llm` lets Claude write the incident summaries. Everything else works without it.
+It needs `ant auth login   # or set ANTHROPIC_API_KEY`, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart .
+It costs money, sends the (simulated) log lines to the API, and the default model `claude-opus-5-6`
+(change with `BLUE_LLM_MODEL`, see `.env.example`) has 30-day data retention. Never use it with real logs.
+
+## APIs
+
+| Contract | Direction | What Blue does | Schema |
+|---|---|---|---|
+| API-01 `GET /api/v1/assets/profile` | GRC -> Blue | asset tier sets severity and who must approve (`--assets <URL or file>`) | `shared/schemas/asset_profile.schema.json` |
+| API-02 `X-Exercise-Run-ID` | Red -> Blue | links incidents to the exercise run, never an ML feature | `shared/schemas/exercise_headers.schema.json` |
+| API-03 findings | Red -> Blue | PoC requests are re-tested against virtual patches | `shared/schemas/finding.schema.json` |
+| API-04 `POST /api/v1/incidents` | Blue -> GRC | one record per incident (`export.py --grc <URL>`) | `shared/schemas/incident.schema.json` |
+
+## SOAR rules
 
 | Case | What happens |
 |---|---|
@@ -60,13 +86,24 @@ It costs money, sends the (simulated) log lines to the API, and the default mode
 | Gateway, domain controller, DNS, SIEM, GRC, `root`, `krbtgt`, outside the lab | refused and logged |
 | More than 5 automatic actions in 10 minutes | waits for a human |
 
-Only the FortiGate calls are really sent (to the mock). Cisco, Linux and Windows commands are recorded, not run.
+## Code map
 
-## Integration (python export.py)
+| File | What it does | SRS |
+|---|---|---|
+| `schemas/event.schema.json`, `pipeline/parsers.py`, `pipeline/normalize.py` | one parser per source, validation, dead letter | M05-01..04 |
+| `pipeline/simulate.py`, `pipeline/labels.py` | benign, noisy and attack logs with ground truth | M06-02, DEP-02 |
+| `pipeline/rules.py` | correlation rules with evidence | M06-01 |
+| `pipeline/features.py`, `pipeline/ml.py` | Random Forest, Isolation Forest, SHAP | M06-02, M06-03 |
+| `pipeline/evaluate.py` | confusion matrix, sweep, drift ([results](EVALUATION.md)) | M06-05, E02-01 |
+| `pipeline/triage.py`, `pipeline/llm.py`, `knowledge/attack_playbooks.json` | incidents, ATT&CK retrieval, checked summaries | M06-04 |
+| `pipeline/soar.py`, `pipeline/adapters.py`, `knowledge/soar_policy.json` | vendor-neutral containment and guardrails | M07-01..03 |
+| `pipeline/grc.py`, `pipeline/waf.py` | GRC integration, PoC re-test | M01-02..05, M07-04 |
+| `pipeline/live.py`, `lab/` | real-time detection, live Linux attack | handout scope 4 |
 
-- Run `python run.py` in `software-security/` first, so there are Red findings to re-test.
-- MTTD comes from the log timeline. MTTC and MTTR are the real response time, including waiting for approval.
-- The exercise run id is added after detection and is never an ML feature (DEP-02).
-- The attack logs are simulated, so the run id comes from the simulator's ground truth, not from HTTP headers.
-- The WAF is simulated: the rules are checked against the PoC requests, not deployed in front of Juice Shop.
-- IDOR/BOLA stays `open`: a signature rule cannot check who owns an object, so the code has to be fixed.
+## Limitations
+
+- Network and Windows/AD telemetry is simulated; only the Linux scenario runs live.
+- GRC, FortiGate and the WAF are mocks. Cisco and Windows commands are recorded, not run.
+- The models learn from simulated days, so the test scores are optimistic. The drift test is the harder measure.
+- A sure but wrong alert can block a normal workstation for 60 minutes (2 of 6 simulated days in replay mode).
+- IDOR/BOLA cannot be patched by a signature rule.
