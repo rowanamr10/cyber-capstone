@@ -19,6 +19,9 @@ Sends incident records (MTTD/MTTC/MTTR) to GRC via API-04 (`shared/schemas/incid
 - `pipeline/triage.py` + `knowledge/attack_playbooks.json` – groups alerts into incidents, severity from GRC asset tier, retrieves ATT&CK playbooks, writes briefs, rejects AI summaries that cite evidence that does not exist (M06-04)
 - `pipeline/llm.py` – optional Claude summary (`--llm`); log lines are treated as untrusted data
 
+- `pipeline/soar.py` + `knowledge/soar_policy.json` – containment policy: protected infrastructure, human approval, rate cap, expiry and rollback (M07-02, M07-03)
+- `pipeline/adapters.py` – one driver per vendor (FortiGate REST, Cisco ASA, Linux, Windows) behind three intents (M07-01); `pipeline/mock_fortigate.py` is the lab firewall
+
 ## Run
 ```
 pip install -r requirements.txt    # once
@@ -30,6 +33,9 @@ python ml_detect.py --hide network # same, but the models never saw the network 
 python evaluate.py                 # detection results for the report -> out/evaluation.md
 python triage.py                   # alerts -> incidents + briefs -> out/briefs.md
 python triage.py --llm             # optional: Claude writes the summaries
+python respond.py                  # containment plan: safe actions run, the rest wait for approval
+python respond.py --approve A2 --by <name>    # also --reject / --rollback / --expire
+python respond.py --request block_ip 10.10.0.5   # refused: protected domain controller
 python -m pytest -q
 ```
 
@@ -37,3 +43,16 @@ python -m pytest -q
 It costs money, sends the (simulated) log lines to the API, and the default model `claude-opus-5-6`
 (change with `BLUE_LLM_MODEL`) has 30-day data retention. Never use it with real logs.
 - `tests/` – `python -m pytest -q`
+
+## SOAR rules (python respond.py)
+
+| Case | What happens |
+|---|---|
+| Low-confidence incident | no action, analyst review only |
+| Temporary IP block | automatic, expires after 60 minutes |
+| Isolate host / disable account on a tier 3 or 4 asset | automatic |
+| Same on a tier 1, 2 or unknown asset, or a privileged account | waits for a human |
+| Gateway, domain controller, DNS, SIEM, GRC, `root`, `krbtgt`, outside the lab | refused and logged |
+| More than 5 automatic actions in 10 minutes | waits for a human |
+
+Only the FortiGate calls are really sent (to the mock). Cisco, Linux and Windows commands are recorded, not run.

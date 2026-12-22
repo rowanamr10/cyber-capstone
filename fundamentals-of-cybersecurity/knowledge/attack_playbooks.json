@@ -8,7 +8,7 @@
   {"id": "T1071.004", "name": "Application Layer Protocol: DNS (tunnelling)", "tactic": "Command and Control",
    "description": "Data or commands are hidden inside DNS queries with long random names to one domain.",
    "keywords": "dns query tunnelling entropy random subdomain long label domain exfiltration dns_query",
-   "containment": "isolate_host",
+   "containment": "isolate_host", "isolate": "source",
    "steps": ["Isolate the host that sends the queries", "Block the parent domain at the DNS server",
              "Check what data the host could reach"]},
   {"id": "T1110.003", "name": "Password Spraying", "tactic": "Credential Access",
