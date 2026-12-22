@@ -15,6 +15,8 @@ Sends incident records (MTTD/MTTC/MTTR) to GRC via API-04 (`shared/schemas/incid
 - `pipeline/features.py` – behaviour numbers per source over 60 s; never IPs, names or exercise_run_id
 - `pipeline/ml.py` – Random Forest (known attacks) + Isolation Forest (trained on normal only, for unseen ones), SHAP explanations (M06-02, M06-03). Only "high" confidence may later act without a human
 
+- `pipeline/evaluate.py` – confusion matrix (rules / ML / hybrid), threshold sweep, noisy and changed-attack tests (M06-05, E02-01). Results: [EVALUATION.md](EVALUATION.md)
+
 ## Run
 ```
 pip install -r requirements.txt    # once
@@ -23,6 +25,7 @@ python normalize.py --raw out/sim  # -> out/events.jsonl, out/dead_letter.jsonl
 python detect.py                   # simulate + normalize + label + rules -> out/alerts.jsonl
 python ml_detect.py                # train on other days, detect on a new one -> out/ml_alerts.jsonl
 python ml_detect.py --hide network # same, but the models never saw the network attack
+python evaluate.py                 # detection results for the report -> out/evaluation.md
 python -m pytest -q
 ```
 - `tests/` – `python -m pytest -q`

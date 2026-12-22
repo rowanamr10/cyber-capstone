@@ -31,6 +31,12 @@ GOOD_DOMAINS = ["www.lab.local", "mail.lab.local", "updates.lab-vendor.test", "i
                 "time.lab.local", "api.lab.local"]
 START = datetime(2026, 12, 20, 9, 0, 0, tzinfo=timezone.utc)
 
+# How the attacker behaves. NORMAL is what the models are trained on. DRIFT is the same attacks
+# changed afterwards (slower, shorter names, new source) to test unseen behaviour (E02-01).
+NORMAL = {"attacker": ATTACKER, "spray_gap": 3, "kerb_gap": 2, "tunnel_gap": 2, "tunnel_label": 40, "brute_gap": 2}
+DRIFT = {"attacker": "10.10.0.77", "spray_gap": 25, "kerb_gap": 90, "tunnel_gap": 15, "tunnel_label": 16,
+         "brute_gap": 12}
+
 
 class Logs:
     """Collects (timestamp, line) per output file, then writes them sorted by time."""
@@ -111,52 +117,56 @@ def benign(logs, minutes):
             logs.audit(base + timedelta(seconds=30), 1000, "/usr/bin/crontab", "cron_change", "crontab")
 
 
-def scenario_network(logs, start, run_id):
+def scenario_network(logs, start, run_id, v):
     t = start
     logs.syslog(t, "arpwatch", f"changed ethernet address {GATEWAY} de:ad:be:ef:00:66 (00:0c:29:aa:bb:01) eth0")
     victim = "10.10.0.31"
     tunnel_start = t + timedelta(seconds=30)
     for i in range(60):  # DNS tunnelling: many high-entropy subdomains to one zone
-        logs.fgt_dns(tunnel_start + timedelta(seconds=i * 2), victim, f"{_rand_label(40)}.t.exfil-lab.test")
-    end = tunnel_start + timedelta(seconds=120)
-    return {"exercise_run_id": run_id, "scenario": "S1_network", "attacker_ip": ATTACKER, "target_asset": "AST-FW-01",
+        logs.fgt_dns(tunnel_start + timedelta(seconds=i * v["tunnel_gap"]), victim,
+                     f"{_rand_label(v['tunnel_label'])}.t.exfil-lab.test")
+    end = tunnel_start + timedelta(seconds=60 * v["tunnel_gap"])
+    return {"exercise_run_id": run_id, "scenario": "S1_network", "attacker_ip": v["attacker"], "target_asset": "AST-FW-01",
             "stages": [{"mitre": "T1557.002", "start": t, "end": t + timedelta(seconds=5),
                         "match": {"event_type": "arp_change"}},
                        {"mitre": "T1071.004", "start": tunnel_start, "end": end,
                         "match": {"src_ip": victim, "domain_suffix": ".t.exfil-lab.test"}}]}
 
 
-def scenario_windows(logs, start, run_id):
-    t = start
+def scenario_windows(logs, start, run_id, v):
+    t, attacker = start, v["attacker"]
     for i, user in enumerate(USERS):  # password spraying: one password, many users
-        logs.win(t + timedelta(seconds=i * 3), EventID=4625, Computer=DC, TargetUserName=user, IpAddress=ATTACKER, LogonType=3)
-    spray_end = t + timedelta(seconds=len(USERS) * 3)
-    logs.win(spray_end, EventID=4624, Computer=DC, TargetUserName="judy", IpAddress=ATTACKER, LogonType=3)
+        logs.win(t + timedelta(seconds=i * v["spray_gap"]), EventID=4625, Computer=DC, TargetUserName=user,
+                 IpAddress=attacker, LogonType=3)
+    spray_end = t + timedelta(seconds=len(USERS) * v["spray_gap"])
+    logs.win(spray_end, EventID=4624, Computer=DC, TargetUserName="judy", IpAddress=attacker, LogonType=3)
     kerb = spray_end + timedelta(seconds=20)
     for i, svc in enumerate(SERVICES):  # Kerberoasting: RC4 tickets for every service account
-        logs.win(kerb + timedelta(seconds=i * 2), EventID=4769, Computer=DC, TargetUserName="judy",
-                 ServiceName=svc, TicketEncryptionType="0x17", IpAddress=ATTACKER)
-    return {"exercise_run_id": run_id, "scenario": "S2_windows_ad", "attacker_ip": ATTACKER, "target_asset": "AST-DC-01",
-            "stages": [{"mitre": "T1110.003", "start": t, "end": spray_end, "match": {"src_ip": ATTACKER}},
-                       {"mitre": "T1558.003", "start": kerb, "end": kerb + timedelta(seconds=10),
-                        "match": {"src_ip": ATTACKER}}]}
+        logs.win(kerb + timedelta(seconds=i * v["kerb_gap"]), EventID=4769, Computer=DC, TargetUserName="judy",
+                 ServiceName=svc, TicketEncryptionType="0x17", IpAddress=attacker)
+    return {"exercise_run_id": run_id, "scenario": "S2_windows_ad", "attacker_ip": attacker, "target_asset": "AST-DC-01",
+            "stages": [{"mitre": "T1110.003", "start": t, "end": spray_end, "match": {"src_ip": attacker}},
+                       {"mitre": "T1558.003", "start": kerb,
+                        "end": kerb + timedelta(seconds=len(SERVICES) * v["kerb_gap"] + 2),
+                        "match": {"src_ip": attacker}}]}
 
 
-def scenario_linux(logs, start, run_id):
-    t = start
+def scenario_linux(logs, start, run_id, v):
+    t, attacker = start, v["attacker"]
     for i in range(30):  # SSH brute force
-        logs.asa(t + timedelta(seconds=i * 2), "302013", f"Built inbound TCP connection {5000 + i} for "
-                 f"outside:{ATTACKER}/{51000 + i} ({ATTACKER}/{51000 + i}) to inside:10.10.0.20/22 (10.10.0.20/22)")
-        logs.syslog(t + timedelta(seconds=i * 2), f"sshd[{3000 + i}]",
-                    f"Failed password for {random.choice(['root', 'admin', 'deploy'])} from {ATTACKER} port {51000 + i} ssh2")
-    brute_end = t + timedelta(seconds=60)
-    logs.syslog(brute_end, "sshd[3100]", f"Accepted password for deploy from {ATTACKER} port 51100 ssh2")
+        at = t + timedelta(seconds=i * v["brute_gap"])
+        logs.asa(at, "302013", f"Built inbound TCP connection {5000 + i} for "
+                 f"outside:{attacker}/{51000 + i} ({attacker}/{51000 + i}) to inside:10.10.0.20/22 (10.10.0.20/22)")
+        logs.syslog(at, f"sshd[{3000 + i}]",
+                    f"Failed password for {random.choice(['root', 'admin', 'deploy'])} from {attacker} port {51000 + i} ssh2")
+    brute_end = t + timedelta(seconds=30 * v["brute_gap"])
+    logs.syslog(brute_end, "sshd[3100]", f"Accepted password for deploy from {attacker} port 51100 ssh2")
     esc = brute_end + timedelta(seconds=15)
     logs.syslog(esc, "sudo", "  deploy : TTY=pts/0 ; PWD=/home/deploy ; USER=root ; COMMAND=/bin/bash")
     pers = esc + timedelta(seconds=20)
     logs.audit(pers, 1001, "/usr/bin/crontab", "cron_change", "crontab")
-    return {"exercise_run_id": run_id, "scenario": "S3_linux", "attacker_ip": ATTACKER, "target_asset": "AST-LNX-01",
-            "stages": [{"mitre": "T1110.001", "start": t, "end": brute_end, "match": {"src_ip": ATTACKER}},
+    return {"exercise_run_id": run_id, "scenario": "S3_linux", "attacker_ip": attacker, "target_asset": "AST-LNX-01",
+            "stages": [{"mitre": "T1110.001", "start": t, "end": brute_end, "match": {"src_ip": attacker}},
                        {"mitre": "T1548.003", "start": esc, "end": esc + timedelta(seconds=1),
                         "match": {"event_type": "sudo", "user": "deploy"}},
                        {"mitre": "T1053.003", "start": pers, "end": pers + timedelta(seconds=1),
@@ -166,7 +176,7 @@ def scenario_linux(logs, start, run_id):
 SCENARIOS = {"network": (scenario_network, 30), "windows": (scenario_windows, 60), "linux": (scenario_linux, 90)}
 
 
-def simulate(out_dir, seed=1, minutes=120, attacks=("network", "windows", "linux")):
+def simulate(out_dir, seed=1, minutes=120, attacks=("network", "windows", "linux"), variant=NORMAL):
     """Write raw logs + ground_truth.json into out_dir. Same seed -> same output."""
     random.seed(seed)
     logs = Logs()
@@ -175,7 +185,7 @@ def simulate(out_dir, seed=1, minutes=120, attacks=("network", "windows", "linux
     for name in attacks:
         fn, at_minute = SCENARIOS[name]
         run_id = str(uuid.UUID(int=random.getrandbits(128), version=4))
-        truth.append(fn(logs, START + timedelta(minutes=at_minute), run_id))
+        truth.append(fn(logs, START + timedelta(minutes=at_minute), run_id, variant))
     logs.write(out_dir)
     for run in truth:
         for st in run["stages"]:
