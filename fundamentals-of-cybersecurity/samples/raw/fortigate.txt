@@ -1,0 +1,2 @@
+date=2026-12-20 time=10:00:01 devname="FGT-LAB" logid="0000000013" type="traffic" subtype="forward" srcip=10.10.0.30 dstip=8.8.8.8 dstport=53 proto=17 action="accept" service="DNS"
+date=2026-12-20 time=10:00:05 devname="FGT-LAB" logid="0000000013" type="traffic" subtype="forward" srcip=10.10.0.66 dstip=10.10.0.5 dstport=445 proto=6 action="deny" service="SMB"

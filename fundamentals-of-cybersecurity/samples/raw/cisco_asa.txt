@@ -1,0 +1,2 @@
+Dec 20 2026 10:00:02 ASA-LAB : %ASA-6-302013: Built inbound TCP connection 1001 for outside:10.10.0.66/51515 (10.10.0.66/51515) to inside:10.10.0.20/22 (10.10.0.20/22)
+Dec 20 2026 10:00:07 ASA-LAB : %ASA-4-106023: Deny tcp src outside:10.10.0.66/51516 dst inside:10.10.0.5/88 by access-group "OUTSIDE_IN"

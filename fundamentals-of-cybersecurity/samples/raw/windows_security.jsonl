@@ -1,0 +1,4 @@
+{"TimeCreated": "2026-12-20T10:01:00Z", "EventID": 4624, "Computer": "dc01.corp.lab.local", "TargetUserName": "alice", "IpAddress": "10.10.0.30", "LogonType": 3}
+{"TimeCreated": "2026-12-20T10:01:03Z", "EventID": 4625, "Computer": "dc01.corp.lab.local", "TargetUserName": "bob", "IpAddress": "10.10.0.66", "LogonType": 3}
+{"TimeCreated": "2026-12-20T10:01:09Z", "EventID": 4769, "Computer": "dc01.corp.lab.local", "TargetUserName": "alice", "ServiceName": "svc_sql", "TicketEncryptionType": "0x17", "IpAddress": "10.10.0.66"}
+{"TimeCreated": "2026-12-20T10:01:12Z", "EventID": 4688, "Computer": "ws01.corp.lab.local", "SubjectUserName": "alice", "NewProcessName": "C:\\Windows\\System32\\cmd.exe"}

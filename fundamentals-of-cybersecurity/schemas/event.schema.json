@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "event.schema.json",
+  "title": "Unified security event (SRS M05-04). Every parser outputs this shape.",
+  "type": "object",
+  "required": ["event_id", "timestamp_utc", "source_type", "event_type", "host_id", "raw_log"],
+  "additionalProperties": false,
+  "properties": {
+    "event_id": {"type": "string", "description": "Unique id, e.g. evt-000123"},
+    "timestamp_utc": {"type": "string", "format": "date-time", "description": "UTC, ISO 8601, ends with Z"},
+    "source_type": {"enum": ["fortigate", "cisco_asa", "windows", "linux"], "description": "Which parser produced it"},
+    "event_type": {"type": "string", "description": "Short normalized action, e.g. logon_failed, kerberos_tgs, fw_deny, sudo, cron_change, dns_query"},
+    "src_ip": {"type": ["string", "null"]},
+    "dst_ip": {"type": ["string", "null"]},
+    "host_id": {"type": "string", "description": "asset_id from GRC (AST-...) when known, else hostname"},
+    "user": {"type": ["string", "null"]},
+    "process": {"type": ["string", "null"]},
+    "mitre_hint": {"type": ["string", "null"], "pattern": "^T[0-9]{4}(\\.[0-9]{3})?$"},
+    "exercise_run_id": {"type": ["string", "null"], "description": "From Red's X-Exercise-Run-ID. Used ONLY for scoring; removed before ML features (DEP-02)"},
+    "raw_log": {"type": "string", "description": "Original line, kept as evidence for explanations"}
+  }
+}
