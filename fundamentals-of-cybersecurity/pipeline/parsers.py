@@ -12,7 +12,7 @@ DEFAULT_YEAR = 2026  # Linux syslog lines have no year
 
 
 def _event(ts, source_type, event_type, host_id, raw, src_ip=None, dst_ip=None,
-           user=None, process=None, mitre_hint=None, exercise_run_id=None):
+           user=None, process=None, domain=None, mitre_hint=None, exercise_run_id=None):
     return {
         "timestamp_utc": ts,
         "source_type": source_type,
@@ -22,6 +22,7 @@ def _event(ts, source_type, event_type, host_id, raw, src_ip=None, dst_ip=None,
         "host_id": host_id,
         "user": user,
         "process": process,
+        "domain": domain,
         "mitre_hint": mitre_hint,
         "exercise_run_id": exercise_run_id,
         "raw_log": raw,
@@ -42,9 +43,10 @@ def parse_fortigate(line):
         return None
     ts = _iso(datetime.strptime(f"{kv['date']} {kv['time']}", "%Y-%m-%d %H:%M:%S"))
     action = kv["action"]
-    event_type = "dns_query" if kv.get("dstport") == "53" else ("fw_deny" if action == "deny" else "fw_allow")
+    is_dns = kv.get("subtype") == "dns" or kv.get("dstport") == "53"
+    event_type = "dns_query" if is_dns else ("fw_deny" if action in ("deny", "block") else "fw_allow")
     return _event(ts, "fortigate", event_type, kv.get("devname", "FGT"), line,
-                  src_ip=kv.get("srcip"), dst_ip=kv.get("dstip"))
+                  src_ip=kv.get("srcip"), dst_ip=kv.get("dstip"), domain=kv.get("qname"))
 
 
 # ---------- Cisco ASA (%ASA-x-NNNNNN) ----------
@@ -90,10 +92,11 @@ def parse_windows(line):
                   mitre_hint=hint)
 
 
-# ---------- Linux auth.log (sshd, sudo) ----------
+# ---------- Linux syslog / auth.log (sshd, sudo, arpwatch) ----------
 _SYSLOG = re.compile(r"^(\w{3} +\d{1,2} \d{2}:\d{2}:\d{2}) (\S+) (\w+)(?:\[\d+\])?: +(.*)$")
-_SSH = re.compile(r"(Failed|Accepted) password for (?:invalid user )?(\S+) from (\S+)")
+_SSH = re.compile(r"(Failed|Accepted) (?:password|publickey) for (?:invalid user )?(\S+) from (\S+)")
 _SUDO = re.compile(r"^(\S+) : .*COMMAND=(.*)$")
+_ARP = re.compile(r"changed ethernet address (\S+) (\S+) \((\S+)\)")
 
 
 def parse_linux_auth(line, year=DEFAULT_YEAR):
@@ -116,6 +119,12 @@ def parse_linux_auth(line, year=DEFAULT_YEAR):
             return None
         return _event(ts, "linux", "sudo", host, line, user=s.group(1),
                       process=s.group(2).strip(), mitre_hint="T1548.003")
+    if prog == "arpwatch":  # gateway IP now answers from a new MAC = ARP cache poisoning sign
+        s = _ARP.search(msg)
+        if not s:
+            return None
+        return _event(ts, "linux", "arp_change", host, line, dst_ip=s.group(1),
+                      process=f"new_mac={s.group(2)} old_mac={s.group(3)}", mitre_hint="T1557.002")
     return None
 
 

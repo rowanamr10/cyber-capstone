@@ -54,3 +54,16 @@ def test_bad_line_goes_to_dead_letter(tmp_path):
     (tmp_path / "linux_auth.txt").write_text("garbage line\n", encoding="utf-8")
     events, dead = normalize_dir(tmp_path)
     assert events == [] and dead[0]["reason"] == "not understood by parser"
+
+
+def test_ssh_publickey_and_arpwatch():
+    k = parsers.parse_linux_auth("Dec 20 09:00:01 app-srv01 sshd[1]: Accepted publickey for admin from 10.10.0.30 port 5 ssh2")
+    a = parsers.parse_linux_auth("Dec 20 09:30:00 app-srv01 arpwatch: changed ethernet address 10.10.0.1 de:ad:be:ef:00:66 (00:0c:29:aa:bb:01) eth0")
+    assert k["event_type"] == "ssh_success" and k["user"] == "admin"
+    assert a["event_type"] == "arp_change" and a["dst_ip"] == "10.10.0.1" and a["mitre_hint"] == "T1557.002"
+
+
+def test_fortigate_dns_qname_goes_to_domain():
+    line = 'date=2026-12-20 time=09:30:30 devname="fgt01" type="utm" subtype="dns" srcip=10.10.0.31 dstport=53 qname="abc.t.exfil-lab.test" action="pass"'
+    e = parsers.parse_fortigate(line)
+    assert e["event_type"] == "dns_query" and e["domain"] == "abc.t.exfil-lab.test"

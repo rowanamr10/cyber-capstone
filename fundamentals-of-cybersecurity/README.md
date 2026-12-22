@@ -7,5 +7,14 @@ Sends incident records (MTTD/MTTC/MTTR) to GRC via API-04 (`shared/schemas/incid
 ## Layout (grows step by step)
 - `schemas/event.schema.json` – unified event format every parser outputs (SRS M05-04)
 - `samples/raw/` – small example raw logs, one file per source
-- `pipeline/` – parsers, detection, ML, explanations, SOAR (next steps)
+- `pipeline/parsers.py` – one parser per source (FortiGate, Cisco ASA, Windows, Linux syslog, auditd)
+- `pipeline/normalize.py` – asset mapping, schema validation, dead-letter
+- `pipeline/simulate.py` – generates benign + 3 multi-stage attack scenarios as raw vendor logs + `ground_truth.json`
+
+## Run
+```
+python simulate.py                 # -> out/sim/ (raw logs + ground_truth.json)
+python normalize.py --raw out/sim  # -> out/events.jsonl, out/dead_letter.jsonl
+python -m pytest -q
+```
 - `tests/` – `python -m pytest -q`
