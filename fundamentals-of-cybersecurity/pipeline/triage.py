@@ -82,12 +82,23 @@ def _incident(group, tiers):
         "src_ips": sorted(group["sources"]),
         "first_seen_utc": group["first"], "last_seen_utc": group["last"],
         "techniques": techniques, "multi_stage": len(techniques) > 1,
+        "stages": [_stage(t, sure) for t in techniques] if sure else [],  # what SOAR may act on
         "confidence": "high" if sure else "low",
         "severity": SEVERITY[score], "severity_score": score,
         "evidence_event_ids": evidence,
         "alert_rule_ids": sorted({a["rule_id"] for a in group["alerts"]}),
         "reasons": [a["explanation"] for a in (sure or group["alerts"])],
     }
+
+
+def _stage(technique, alerts):
+    """Who did this stage (attacker addresses, accounts) and why we believe it, from its confirmed alerts."""
+    own = [a for a in alerts if a["mitre_technique_id"] == technique]
+    return {"technique": technique,
+            "src_ips": sorted({a["src_ip"] for a in own if a.get("src_ip")}),
+            "users": sorted({a["user"] for a in own if a.get("user")}),
+            "why": [a["explanation"] for a in own],
+            "evidence": sorted({e for a in own for e in a["evidence_event_ids"]})}
 
 
 _VECTORIZER = TfidfVectorizer(token_pattern=r"[A-Za-z0-9_.]{2,}")

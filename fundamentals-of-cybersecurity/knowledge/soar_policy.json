@@ -1,0 +1,19 @@
+{
+  "lab_network": "10.10.0.0/24",
+  "protected_ips": {
+    "10.10.0.1": "gateway",
+    "10.10.0.5": "domain controller",
+    "10.10.0.10": "SIEM / management",
+    "10.10.0.11": "GRC server",
+    "10.10.0.53": "DNS server"
+  },
+  "protected_assets": ["AST-DC-01", "AST-FW-01"],
+  "protected_accounts": ["administrator", "krbtgt", "root"],
+  "privileged_prefixes": ["admin", "svc_"],
+  "auto_tiers": [3, 4],
+  "platforms": {"AST-DC-01": "windows", "AST-LNX-01": "linux"},
+  "management_ip": "10.10.0.10",
+  "ttl_minutes": 60,
+  "max_auto_actions": 5,
+  "rate_window_minutes": 10
+}
