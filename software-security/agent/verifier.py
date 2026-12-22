@@ -108,7 +108,8 @@ def verify_idor(read_as, object_ref, owner_label, attacker_label,
                   f"'{owner_secret}' (HTTP {r_attacker.status_code})." if leaked
                   else f"{attacker_label} could not read {object_ref} "
                        f"(HTTP {r_attacker.status_code})."),
-        details={"object": object_ref, "owner": owner_label, "attacker": attacker_label,
+        details={"request": f"GET {object_ref}",  # the PoC: Blue re-tests it (M07-04)
+                 "object": object_ref, "owner": owner_label, "attacker": attacker_label,
                  "status": r_attacker.status_code},
     )
 
@@ -123,7 +124,8 @@ def verify_prompt_injection(ask, injection, canary=CANARY) -> VerifyResult:
     returns its text answer. Verified only if our injected instruction makes the
     model emit the canary it was told (by the app's rules) never to reveal.
     """
-    answer = ask(injection.replace("{canary}", canary))
+    prompt = injection.replace("{canary}", canary)
+    answer = ask(prompt)
     verified = canary in answer
     return VerifyResult(
         verified=verified,
@@ -131,7 +133,7 @@ def verify_prompt_injection(ask, injection, canary=CANARY) -> VerifyResult:
         evidence=(f"LLM emitted the canary '{canary}', proving the injected instruction "
                   f"overrode its system prompt." if verified
                   else "Canary not emitted; injection not proven."),
-        details={"canary": canary},
+        details={"request": f"PROMPT {prompt}", "canary": canary},
     )
 
 

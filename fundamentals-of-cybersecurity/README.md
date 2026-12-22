@@ -22,6 +22,9 @@ Sends incident records (MTTD/MTTC/MTTR) to GRC via API-04 (`shared/schemas/incid
 - `pipeline/soar.py` + `knowledge/soar_policy.json` – containment policy: protected infrastructure, human approval, rate cap, expiry and rollback (M07-02, M07-03)
 - `pipeline/adapters.py` – one driver per vendor (FortiGate REST, Cisco ASA, Linux, Windows) behind three intents (M07-01); `pipeline/mock_fortigate.py` is the lab firewall
 
+- `pipeline/grc.py` – asset profiles from GRC (API-01), links incidents to Red exercise runs (API-02), sends incidents with MTTD/MTTC/MTTR (API-04, M01-05); `pipeline/mock_grc.py` stands in for GRC
+- `pipeline/waf.py` + `knowledge/virtual_patches.json` – re-tests Red PoCs against virtual patches (M07-04)
+
 ## Run
 ```
 pip install -r requirements.txt    # once
@@ -36,6 +39,8 @@ python triage.py --llm             # optional: Claude writes the summaries
 python respond.py                  # containment plan: safe actions run, the rest wait for approval
 python respond.py --approve A2 --by <name>    # also --reject / --rollback / --expire
 python respond.py --request block_ip 10.10.0.5   # refused: protected domain controller
+python export.py                   # Red PoC re-test + incidents -> GRC
+python export.py --resolve AST-LNX-01 --by <name>
 python -m pytest -q
 ```
 
@@ -56,3 +61,12 @@ It costs money, sends the (simulated) log lines to the API, and the default mode
 | More than 5 automatic actions in 10 minutes | waits for a human |
 
 Only the FortiGate calls are really sent (to the mock). Cisco, Linux and Windows commands are recorded, not run.
+
+## Integration (python export.py)
+
+- Run `python run.py` in `software-security/` first, so there are Red findings to re-test.
+- MTTD comes from the log timeline. MTTC and MTTR are the real response time, including waiting for approval.
+- The exercise run id is added after detection and is never an ML feature (DEP-02).
+- The attack logs are simulated, so the run id comes from the simulator's ground truth, not from HTTP headers.
+- The WAF is simulated: the rules are checked against the PoC requests, not deployed in front of Juice Shop.
+- IDOR/BOLA stays `open`: a signature rule cannot check who owns an object, so the code has to be fixed.
