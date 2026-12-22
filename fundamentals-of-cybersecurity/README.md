@@ -12,12 +12,17 @@ Sends incident records (MTTD/MTTC/MTTR) to GRC via API-04 (`shared/schemas/incid
 - `pipeline/simulate.py` – generates benign + 3 multi-stage attack scenarios as raw vendor logs + `ground_truth.json`
 - `pipeline/labels.py` – labels events from ground truth (window + attacker indicators), scenario split, strips exercise_run_id before ML (DEP-02)
 - `pipeline/rules.py` – correlation rules with evidence: spraying, SSH brute force, Kerberoasting, ARP poisoning, sudo shell, cron persistence (M06-01)
+- `pipeline/features.py` – behaviour numbers per source over 60 s; never IPs, names or exercise_run_id
+- `pipeline/ml.py` – Random Forest (known attacks) + Isolation Forest (trained on normal only, for unseen ones), SHAP explanations (M06-02, M06-03). Only "high" confidence may later act without a human
 
 ## Run
 ```
+pip install -r requirements.txt    # once
 python simulate.py                 # -> out/sim/ (raw logs + ground_truth.json)
 python normalize.py --raw out/sim  # -> out/events.jsonl, out/dead_letter.jsonl
 python detect.py                   # simulate + normalize + label + rules -> out/alerts.jsonl
+python ml_detect.py                # train on other days, detect on a new one -> out/ml_alerts.jsonl
+python ml_detect.py --hide network # same, but the models never saw the network attack
 python -m pytest -q
 ```
 - `tests/` – `python -m pytest -q`
