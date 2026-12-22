@@ -1,7 +1,8 @@
 """Step 2.3 - attack + benign log simulator (lab choice: Docker + replayed logs).
 
 Writes raw logs in the REAL vendor formats (same files as samples/raw/) so the parsers are
-exercised exactly as with real devices, plus ground_truth.json saying when each attack ran.
+exercised exactly as with real devices, plus ground_truth.json saying when each attack ran and which events belong to it
+("match" = the attacker's indicators, e.g. its source IP), used for labelling in Step 2.4.
 
 Three multi-stage scenarios (handout: network, Windows/AD, Linux):
   S1 network : ARP cache poisoning (T1557.002) -> DNS tunnelling (T1071.004)
@@ -119,8 +120,10 @@ def scenario_network(logs, start, run_id):
         logs.fgt_dns(tunnel_start + timedelta(seconds=i * 2), victim, f"{_rand_label(40)}.t.exfil-lab.test")
     end = tunnel_start + timedelta(seconds=120)
     return {"exercise_run_id": run_id, "scenario": "S1_network", "attacker_ip": ATTACKER, "target_asset": "AST-FW-01",
-            "stages": [{"mitre": "T1557.002", "start": t, "end": t + timedelta(seconds=5)},
-                       {"mitre": "T1071.004", "start": tunnel_start, "end": end}]}
+            "stages": [{"mitre": "T1557.002", "start": t, "end": t + timedelta(seconds=5),
+                        "match": {"event_type": "arp_change"}},
+                       {"mitre": "T1071.004", "start": tunnel_start, "end": end,
+                        "match": {"src_ip": victim, "domain_suffix": ".t.exfil-lab.test"}}]}
 
 
 def scenario_windows(logs, start, run_id):
@@ -134,8 +137,9 @@ def scenario_windows(logs, start, run_id):
         logs.win(kerb + timedelta(seconds=i * 2), EventID=4769, Computer=DC, TargetUserName="judy",
                  ServiceName=svc, TicketEncryptionType="0x17", IpAddress=ATTACKER)
     return {"exercise_run_id": run_id, "scenario": "S2_windows_ad", "attacker_ip": ATTACKER, "target_asset": "AST-DC-01",
-            "stages": [{"mitre": "T1110.003", "start": t, "end": spray_end},
-                       {"mitre": "T1558.003", "start": kerb, "end": kerb + timedelta(seconds=10)}]}
+            "stages": [{"mitre": "T1110.003", "start": t, "end": spray_end, "match": {"src_ip": ATTACKER}},
+                       {"mitre": "T1558.003", "start": kerb, "end": kerb + timedelta(seconds=10),
+                        "match": {"src_ip": ATTACKER}}]}
 
 
 def scenario_linux(logs, start, run_id):
@@ -152,9 +156,11 @@ def scenario_linux(logs, start, run_id):
     pers = esc + timedelta(seconds=20)
     logs.audit(pers, 1001, "/usr/bin/crontab", "cron_change", "crontab")
     return {"exercise_run_id": run_id, "scenario": "S3_linux", "attacker_ip": ATTACKER, "target_asset": "AST-LNX-01",
-            "stages": [{"mitre": "T1110.001", "start": t, "end": brute_end},
-                       {"mitre": "T1548.003", "start": esc, "end": esc + timedelta(seconds=1)},
-                       {"mitre": "T1053.003", "start": pers, "end": pers + timedelta(seconds=1)}]}
+            "stages": [{"mitre": "T1110.001", "start": t, "end": brute_end, "match": {"src_ip": ATTACKER}},
+                       {"mitre": "T1548.003", "start": esc, "end": esc + timedelta(seconds=1),
+                        "match": {"event_type": "sudo", "user": "deploy"}},
+                       {"mitre": "T1053.003", "start": pers, "end": pers + timedelta(seconds=1),
+                        "match": {"event_type": "cron_change", "user": "1001"}}]}
 
 
 SCENARIOS = {"network": (scenario_network, 30), "windows": (scenario_windows, 60), "linux": (scenario_linux, 90)}
