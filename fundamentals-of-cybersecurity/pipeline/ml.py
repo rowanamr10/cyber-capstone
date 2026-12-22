@@ -38,7 +38,9 @@ def training_data(runs):
 
 
 class Detector:
-    def __init__(self, rf_threshold=RF_THRESHOLD, if_percentile=IF_PERCENTILE, seed=42):
+    def __init__(self, rf_threshold=RF_THRESHOLD, if_percentile=IF_PERCENTILE, seed=42,
+                 high_confidence=HIGH_CONFIDENCE):
+        self.high_confidence = high_confidence
         self.rf_threshold = rf_threshold
         self.if_percentile = if_percentile
         self.rf = RandomForestClassifier(n_estimators=100, max_depth=8, class_weight="balanced",
@@ -49,7 +51,8 @@ class Detector:
         self.rf.fit(X, y)
         normal = X[y == 0]
         self.iso.fit(normal)  # never sees an attack
-        self.iso_cut = np.percentile(self.iso.score_samples(normal), self.if_percentile)
+        self.iso_train_scores = self.iso.score_samples(normal)
+        self.iso_cut = np.percentile(self.iso_train_scores, self.if_percentile)
         self.rf_explainer = shap.TreeExplainer(self.rf)
         self.iso_explainer = shap.TreeExplainer(self.iso)
         return self
@@ -117,7 +120,7 @@ def ml_alerts(detector, events):
         model = "rf" if known else "iso"
         named = [i for i in (known or group) if events[i]["event_type"] in TECHNIQUE_BY_EVENT]
         best = max(named or known or group, key=lambda i: (proba[i], X[i].sum()))
-        confident = bool(known) and proba[best] >= HIGH_CONFIDENCE
+        confident = bool(known) and proba[best] >= detector.high_confidence
         features = detector.explain(X[best], model)
         because = "; ".join(f"{DESCRIPTIONS[f['feature']]} = {f['value']:g} (SHAP +{f['shap']})" for f in features)
         first, last = events[group[0]], events[group[-1]]
