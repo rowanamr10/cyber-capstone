@@ -41,7 +41,9 @@ def _parse(text):
 class Soar:
     def __init__(self, drivers, policy=None, assets=ASSETS, actions=None, dry_run=False, now=_utcnow):
         self.drivers, self.policy, self.dry_run, self.now = drivers, policy or load_policy(), dry_run, now
-        self.assets = {a["asset_id"]: a for a in json.loads(Path(assets).read_text(encoding="utf-8"))}
+        if not isinstance(assets, list):  # a file; a list is what GRC returned (API-01)
+            assets = json.loads(Path(assets).read_text(encoding="utf-8"))
+        self.assets = {a["asset_id"]: a for a in assets}
         self.actions = actions or []
 
     # ---------- planning ----------
@@ -69,11 +71,15 @@ class Soar:
     def request(self, intent, target, kind, context=None):
         """One action through guardrails -> approval -> execution."""
         context = context or {}
+        incident = context.get("incident_id")
         for old in self.actions:
             if (old["intent"], old["target"]) == (intent, target) and old["status"] in OPEN:
+                if incident and incident not in old["incidents"]:
+                    old["incidents"].append(incident)  # one action can contain two incidents
                 return old  # already done or already waiting
         action = {"id": f"A{len(self.actions) + 1}", "intent": intent, "target": target, "kind": kind,
-                  "status": None, "reason": "", "operations": [], "history": [], **context}
+                  "status": None, "reason": "", "operations": [], "history": [],
+                  "incidents": [incident] if incident else [], **context}
         self.actions.append(action)
         if target is None:
             self._set(action, "manual", "no address or account in the evidence; follow the playbook steps by hand")

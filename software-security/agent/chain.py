@@ -18,7 +18,7 @@ Example chain against Juice Shop:
   step 2  IDOR with that session      -> reads another user's basket
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Callable
 
 from agent.findings import Finding
@@ -40,6 +40,7 @@ class ChainResult:
     verified_steps: list[dict]      # ordered step dicts (step, description, cwe_id, evidence)
     completed: bool                 # True if every planned step verified
     stopped_at: str | None          # title of the step that broke the chain, if any
+    requests: list[str] = field(default_factory=list)   # PoC request of each verified step
 
     @property
     def length(self) -> int:
@@ -53,6 +54,7 @@ class ChainPlanner:
     def run(self, ctx, state=None) -> ChainResult:
         chain_ctx: dict = {}
         verified: list[dict] = []
+        requests: list[str] = []
         for i, step in enumerate(self.steps, start=1):
             if step.requires and step.requires not in chain_ctx:
                 return ChainResult(verified, completed=False, stopped_at=step.title)
@@ -65,12 +67,14 @@ class ChainPlanner:
                 return ChainResult(verified, completed=False, stopped_at=step.title)
             verified.append({"step": i, "description": step.title,
                              "cwe_id": step.cwe_id, "evidence": result.evidence})
+            if result.details.get("request"):
+                requests.append(result.details["request"])
             if step.provides:
                 chain_ctx[step.provides] = unlocked
             if state is not None:
                 state.add_chain_link(step.title, step.cwe_id, result.evidence,
                                      unlocks=step.provides)
-        return ChainResult(verified, completed=True, stopped_at=None)
+        return ChainResult(verified, completed=True, stopped_at=None, requests=requests)
 
 
 def chain_to_finding(result: ChainResult, target_asset: str, title: str,
@@ -84,6 +88,7 @@ def chain_to_finding(result: ChainResult, target_asset: str, title: str,
         verified=True, method="attack_chain",
         evidence=f"{result.length}-step chain verified end to end: "
                  + " -> ".join(s["description"] for s in result.verified_steps),
+        details={"request": "\n".join(result.requests)} if result.requests else {},
     )
     return Finding(
         title=title, module="chain", target_asset=target_asset,

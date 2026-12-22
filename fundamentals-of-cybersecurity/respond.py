@@ -13,6 +13,7 @@ from pathlib import Path
 
 from pipeline import mock_fortigate
 from pipeline.adapters import default_drivers
+from pipeline.grc import ASSETS, load_assets
 from pipeline.soar import Soar
 
 HERE = Path(__file__).resolve().parent
@@ -45,6 +46,7 @@ def main():
     p.add_argument("--expire", action="store_true")
     p.add_argument("--request", nargs=2, metavar=("INTENT", "TARGET"))
     p.add_argument("--asset", default="AST-LNX-01", help="host of the account, for --request disable_account")
+    p.add_argument("--assets", default=ASSETS, help="GRC asset profiles: a file or a GRC URL (API-01)")
     p.add_argument("--by", default="analyst", help="who approves / rejects / rolls back")
     a = p.parse_args()
     out = Path(a.out)
@@ -56,7 +58,7 @@ def main():
 
     server, url, banned = mock_fortigate.start()
     actions = json.loads(state.read_text(encoding="utf-8")) if changing else []
-    soar = Soar(default_drivers(url), actions=actions, dry_run=a.dry_run)
+    soar = Soar(default_drivers(url), assets=load_assets(a.assets), actions=actions, dry_run=a.dry_run)
     try:
         if a.approve:
             show(soar.approve(a.approve, a.by))
@@ -91,6 +93,8 @@ def main():
     finally:
         server.shutdown()
     if not a.dry_run:  # a dry run changes nothing
+        if not changing:
+            (out / "resolved.json").unlink(missing_ok=True)  # a new plan: nothing is resolved yet
         state.write_text(json.dumps(soar.actions, indent=1), encoding="utf-8")
     if banned:
         print(f"\nMock FortiGate now has banned: {', '.join(sorted(banned))}")

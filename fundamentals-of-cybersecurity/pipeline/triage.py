@@ -81,6 +81,8 @@ def _incident(group, tiers):
         "target_asset": group["host"], "criticality_tier": tier,
         "src_ips": sorted(group["sources"]),
         "first_seen_utc": group["first"], "last_seen_utc": group["last"],
+        # When the first confirmed alert was raised (an alert is raised at its last evidence event).
+        "detected_utc": min(a["timestamp_utc"] for a in sure or group["alerts"]),
         "techniques": techniques, "multi_stage": len(techniques) > 1,
         "stages": [_stage(t, sure) for t in techniques] if sure else [],  # what SOAR may act on
         "confidence": "high" if sure else "low",

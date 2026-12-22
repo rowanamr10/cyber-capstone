@@ -7,9 +7,10 @@ import json
 from pathlib import Path
 
 from pipeline.evaluate import make_days, train_detector
+from pipeline.grc import ASSETS, correlate, load_assets
 from pipeline.ml import ml_alerts
 from pipeline.rules import run_rules
-from pipeline.triage import brief, group_incidents, load_tiers
+from pipeline.triage import brief, group_incidents
 
 HERE = Path(__file__).resolve().parent
 
@@ -33,6 +34,7 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("--out", default=HERE / "out")
     p.add_argument("--seed", type=int, default=1)
+    p.add_argument("--assets", default=ASSETS, help="GRC asset profiles: a file or a GRC URL (API-01)")
     p.add_argument("--llm", action="store_true", help="let Claude write summaries of high-confidence incidents")
     a = p.parse_args()
     out = Path(a.out)
@@ -41,10 +43,12 @@ def main():
         from pipeline.llm import claude_summarize as llm
 
     detector = train_detector(out / "models")
-    events, _ = make_days(out / "triage", [a.seed])[0]
+    events, truth = make_days(out / "triage", [a.seed])[0]
     by_id = {e["event_id"]: e for e in events}
     alerts = run_rules(events) + ml_alerts(detector, events)
-    incidents = group_incidents(alerts, load_tiers())
+    tiers = {x["asset_id"]: x["criticality_tier"] for x in load_assets(a.assets)}
+    incidents = group_incidents(alerts, tiers)
+    correlate(incidents, events, truth)  # which Red exercise run: added after detection, for reporting only
     # The LLM is only asked about confirmed incidents, to keep cost and noise low.
     items = [(i, brief(i, by_id, llm if i["confidence"] == "high" else None)) for i in incidents]
 

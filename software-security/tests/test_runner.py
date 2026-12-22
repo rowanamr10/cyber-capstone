@@ -66,3 +66,11 @@ def test_artifacts_are_written_and_valid(tmp_path):
     assert all(f["exploit_status"] == "verified" for f in data)
     assert sarif["version"] == "2.1.0"
     assert summary["mode"] == "offline"
+
+
+def test_exported_pocs_carry_the_reproducible_request(tmp_path):
+    run_offline(tmp_path)
+    data = json.loads((tmp_path / "out" / "findings.json").read_text(encoding="utf-8"))
+    requests = [f["verified_poc"]["request"] for f in data]
+    assert all(r.startswith(("GET /", "POST /", "PROMPT ")) for r in requests)
+    assert any("\nGET /rest/basket/2" in r for r in requests)  # the chain keeps both steps

