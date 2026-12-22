@@ -16,6 +16,8 @@ Sends incident records (MTTD/MTTC/MTTR) to GRC via API-04 (`shared/schemas/incid
 - `pipeline/ml.py` – Random Forest (known attacks) + Isolation Forest (trained on normal only, for unseen ones), SHAP explanations (M06-02, M06-03). Only "high" confidence may later act without a human
 
 - `pipeline/evaluate.py` – confusion matrix (rules / ML / hybrid), threshold sweep, noisy and changed-attack tests (M06-05, E02-01). Results: [EVALUATION.md](EVALUATION.md)
+- `pipeline/triage.py` + `knowledge/attack_playbooks.json` – groups alerts into incidents, severity from GRC asset tier, retrieves ATT&CK playbooks, writes briefs, rejects AI summaries that cite evidence that does not exist (M06-04)
+- `pipeline/llm.py` – optional Claude summary (`--llm`); log lines are treated as untrusted data
 
 ## Run
 ```
@@ -26,6 +28,12 @@ python detect.py                   # simulate + normalize + label + rules -> out
 python ml_detect.py                # train on other days, detect on a new one -> out/ml_alerts.jsonl
 python ml_detect.py --hide network # same, but the models never saw the network attack
 python evaluate.py                 # detection results for the report -> out/evaluation.md
+python triage.py                   # alerts -> incidents + briefs -> out/briefs.md
+python triage.py --llm             # optional: Claude writes the summaries
 python -m pytest -q
 ```
+
+`--llm` needs `ant auth login   # or set ANTHROPIC_API_KEY`, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart .
+It costs money, sends the (simulated) log lines to the API, and the default model `claude-opus-5-6`
+(change with `BLUE_LLM_MODEL`) has 30-day data retention. Never use it with real logs.
 - `tests/` – `python -m pytest -q`

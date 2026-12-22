@@ -4,6 +4,12 @@ Every alert carries its evidence (event ids + plain-language reason), never just
 Thresholds are constants at the top so the sensitivity trade-off can be shown later.
 """
 from datetime import datetime, timedelta
+from pathlib import Path
+
+from pipeline.normalize import load_asset_map
+
+_ASSETS = Path(__file__).resolve().parents[2] / "shared" / "mock" / "assets.json"
+ASSET_BY_IP = load_asset_map(_ASSETS)
 
 SPRAY_MIN_USERS, SPRAY_WINDOW_S = 10, 120   # T1110.003
 BRUTE_MIN_FAILS, BRUTE_WINDOW_S = 10, 60    # T1110.001
@@ -77,10 +83,16 @@ def rule_kerberoasting(events):
 
 
 def rule_arp_poisoning(events):
-    return [_alert("ARP-01", "T1557.002", [e],
-                   f"arpwatch saw IP {e['dst_ip']} change MAC address ({e['process']}). "
-                   f"A gateway answering from a new MAC = ARP cache poisoning / man-in-the-middle.")
-            for e in events if e["event_type"] == "arp_change"]
+    alerts = []
+    for e in events:
+        if e["event_type"] == "arp_change":
+            alert = _alert("ARP-01", "T1557.002", [e],
+                           f"arpwatch saw IP {e['dst_ip']} change MAC address ({e['process']}). "
+                           f"A gateway answering from a new MAC = ARP cache poisoning / man-in-the-middle.")
+            # The target is the asset whose address was taken over, not the sensor that saw it.
+            alert["host_id"] = ASSET_BY_IP.get(e["dst_ip"], e["host_id"])
+            alerts.append(alert)
+    return alerts
 
 
 def rule_sudo_shell_then_cron(events):
