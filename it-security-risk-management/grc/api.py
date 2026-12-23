@@ -1,7 +1,8 @@
 """The GRC web API. 3.1: API-01 (SRS M01-02). 3.2: frameworks and search (M08-01). 3.3: upload (M08-02).
 3.4: mappings, conflicts and human decisions (M09-01, M09-02, E03-01).
 3.5: gaps, drift and traceability (M09-03, M09-04).
-3.6: policy documents and AI model register (M08-03, M08-04)."""
+3.6: policy documents and AI model register (M08-03, M08-04).
+3.7: risk methods, single points of failure and STRIDE (M10-01, M10-02)."""
 from fastapi import FastAPI, File, Form, HTTPException, Path, Query, UploadFile
 from pydantic import BaseModel
 
@@ -13,7 +14,9 @@ from grc.mapping import Mapper
 from grc.policies import PolicyWriter
 from grc.registry import Registry
 from grc.reviews import REVIEWS, Reviews
+from grc.risk import RiskRegister
 from grc.search import build_index
+from grc.threat_model import ThreatModel
 
 
 class Decision(BaseModel):
@@ -32,6 +35,8 @@ def create_app(registry=None, frameworks=None, index=None, uploads=UPLOADS, revi
     reviews = Reviews(mapper, reviews_file)
     compliance = Compliance(mapper, registry)
     writer = PolicyWriter(compliance)
+    register = RiskRegister(list(compliance.risks.values()))
+    threats = ThreatModel(registry, compliance.findings, compliance.incidents)
     app = FastAPI(title="GRC platform (CNC 419)", version="1.0")
 
     @app.get("/api/v1/assets/profile", summary="API-01: asset criticality for the Red and Blue Teams")
@@ -115,5 +120,21 @@ def create_app(registry=None, frameworks=None, index=None, uploads=UPLOADS, revi
     @app.get("/api/v1/ai-models", summary="The AI models in use and the result of every governance check")
     def ai_models():
         return compliance.models.report()
+
+    @app.get("/api/v1/risks", summary="The risk register, scored with the chosen method")
+    def risks(method: str = "NIST"):
+        if method not in register.methods:
+            raise HTTPException(404, f"unknown method, use one of: {', '.join(register.methods)}")
+        return register.assess(method)
+
+    @app.get("/api/v1/dependencies", summary="Single points of failure and recovery times that contradict each other")
+    def dependencies():
+        return {"single_points_of_failure": threats.single_points_of_failure(), "slower_than_needed": threats.slower_than_needed()}
+
+    @app.get("/api/v1/threats/{asset_id}", summary="STRIDE threats of one asset with the Red and Blue evidence")
+    def stride(asset_id: str):
+        if asset_id not in registry.assets:
+            raise HTTPException(404, f"unknown asset {asset_id}")
+        return threats.stride(asset_id)
 
     return app

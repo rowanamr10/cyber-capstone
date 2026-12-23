@@ -1,0 +1,98 @@
+{
+ "note": "Every number that decides a score is here, so an analyst can read and change it. checked: whether the table was compared with a source.",
+ "methods": [
+  {
+   "method_id": "NIST",
+   "name": "NIST SP 800-30",
+   "formula": "matrix",
+   "likelihood": "mean of threat and weakness, 5 levels",
+   "impact": "highest of the five areas, 5 levels",
+   "matrix": [
+    ["very low", "very low", "very low", "low", "low"],
+    ["very low", "low", "low", "low", "medium"],
+    ["very low", "low", "medium", "medium", "high"],
+    ["very low", "low", "medium", "high", "very high"],
+    ["very low", "low", "medium", "high", "very high"]
+   ],
+   "levels": {"low": ["very low", "low"], "medium": ["medium"], "high": ["high", "very high"]},
+   "source": "NIST SP 800-30 Rev. 1, Table I-2 (likelihood in rows, impact in columns)",
+   "checked": "partly: several cells compared with a secondary source"
+  },
+  {
+   "method_id": "ISO27005",
+   "name": "ISO/IEC 27005",
+   "formula": "sum",
+   "levels": {"low": [0, 2], "medium": [3, 5], "high": [6, 8]},
+   "source": "ISO/IEC 27005:2018 Annex E, predefined-value matrix: asset value 0-4 + threat 0-2 + ease of exploitation 0-2",
+   "checked": "from memory"
+  },
+  {
+   "method_id": "OCTAVE",
+   "name": "OCTAVE Allegro",
+   "formula": "octave",
+   "ranking": {"reputation": 4, "financial": 5, "productivity": 3, "safety": 1, "legal": 2},
+   "score_bands": [[30, 45], [16, 29], [0, 15]],
+   "pools": {"high": [1, 2, 2], "medium": [2, 2, 3], "low": [3, 3, 4]},
+   "levels": {"high": [1], "medium": [2], "low": [3, 4]},
+   "source": "OCTAVE Allegro, relative risk score and relative risk matrix. The ranking of the areas is ours to choose",
+   "checked": "yes, with a secondary source"
+  },
+  {
+   "method_id": "CRAMM",
+   "name": "CRAMM",
+   "formula": "cramm",
+   "matrix": [
+    [1, 1, 1, 1, 1, 1, 1, 1, 2, 1, 2, 2, 2, 2, 3],
+    [1, 1, 2, 1, 2, 2, 2, 2, 3, 2, 3, 3, 3, 3, 4],
+    [1, 2, 2, 2, 2, 3, 2, 3, 3, 3, 3, 4, 3, 4, 4],
+    [2, 2, 3, 2, 3, 3, 3, 3, 4, 3, 4, 4, 4, 4, 5],
+    [2, 3, 3, 3, 3, 4, 3, 4, 4, 4, 4, 5, 4, 5, 5],
+    [3, 3, 4, 3, 4, 4, 4, 4, 5, 4, 5, 5, 5, 5, 6],
+    [3, 4, 4, 4, 4, 5, 4, 5, 5, 5, 5, 6, 5, 6, 6],
+    [4, 4, 5, 4, 5, 5, 5, 5, 6, 5, 6, 6, 6, 6, 7],
+    [4, 5, 5, 5, 5, 6, 5, 6, 6, 6, 6, 7, 6, 7, 7],
+    [5, 5, 6, 5, 6, 6, 6, 6, 7, 6, 7, 7, 7, 7, 7]
+   ],
+   "levels": {"low": [1, 2], "medium": [3, 5], "high": [6, 7]},
+   "source": "CRAMM lookup table: asset value 1-10, threat 1-5, vulnerability 1-3, result 1-7",
+   "checked": "scales yes, table from memory"
+  },
+  {
+   "method_id": "MEHARI",
+   "name": "MEHARI",
+   "formula": "grid4",
+   "matrix": [
+    [1, 1, 1, 2],
+    [1, 2, 2, 3],
+    [2, 3, 3, 4],
+    [2, 3, 4, 4]
+   ],
+   "levels": {"low": [1, 1], "medium": [2, 2], "high": [3, 4]},
+   "source": "MEHARI 2010 seriousness grid: impact 1-4 (rows) and likelihood 1-4 (columns). Simplified: one likelihood instead of the full MEHARI questionnaires",
+   "checked": "scales yes, grid from memory"
+  },
+  {
+   "method_id": "EBIOS",
+   "name": "EBIOS Risk Manager",
+   "formula": "grid4",
+   "matrix": [
+    [1, 1, 1, 2],
+    [1, 1, 2, 2],
+    [1, 2, 3, 3],
+    [2, 3, 3, 3]
+   ],
+   "levels": {"low": [1, 1], "medium": [2, 2], "high": [3, 3]},
+   "source": "EBIOS RM: severity G1-G4 (rows) and likelihood V1-V4 (columns). The method leaves the grid to the organization, this one is ours",
+   "checked": "scales yes, grid is ours"
+  },
+  {
+   "method_id": "CUSTOM",
+   "name": "Our own weights",
+   "formula": "weighted",
+   "weights": {"threat": 1, "weakness": 1, "reputation": 1, "financial": 1, "productivity": 1, "safety": 1, "legal": 1},
+   "levels": {"low": [0, 33], "medium": [34, 66], "high": [67, 100]},
+   "source": "Set by the analyst: python risks.py --weights financial=3,legal=2",
+   "checked": "ours"
+  }
+ ]
+}
