@@ -13,7 +13,7 @@ import uuid
 from datetime import datetime, timezone
 
 from grc.compliance import UUID
-from grc.registry import ROOT, schema_problems
+from grc.registry import ROOT, schema_problems, write_json
 from grc.risk import RiskRegister
 
 STORE = ROOT / "out" / "live.json"
@@ -142,11 +142,7 @@ class LiveRisk:
 
     def _save(self):
         if self.path:
-            self.path.parent.mkdir(parents=True, exist_ok=True)
-            new = self.path.with_suffix(".tmp")
-            new.write_text(json.dumps({"findings": self.findings, "incidents": self.incidents, "history": self.history},
-                                      indent=1, ensure_ascii=False), encoding="utf-8")
-            new.replace(self.path)  # a crash while writing cannot leave half a file
+            write_json(self.path, {"findings": self.findings, "incidents": self.incidents, "history": self.history})
 
     # ---- risk ----
 
@@ -200,3 +196,11 @@ def stored_evidence(path=STORE):
     """What earlier runs of the server received. Empty at the first start."""
     data = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
     return {"findings": data.get("findings", []), "incidents": data.get("incidents", [])}
+
+
+def cli_evidence(path=STORE):
+    """For the command line: what the server received, or our samples while it has received nothing."""
+    evidence = stored_evidence(path)
+    if any(evidence.values()):
+        return evidence, f"received by the server ({path.relative_to(ROOT)})"
+    return {}, "samples from our lab runs (the server has received nothing yet)"

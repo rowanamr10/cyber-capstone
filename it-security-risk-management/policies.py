@@ -11,9 +11,12 @@ import textwrap
 from grc.ai_models import ModelRegister
 from grc.compliance import Compliance
 from grc.knowledge import load_frameworks
+from grc.live import LiveRisk, cli_evidence
 from grc.mapping import Mapper
 from grc.policies import FOLDER, PolicyWriter, check_tier
 from grc.registry import ROOT, Registry
+from grc.risk import RiskRegister
+from grc.signoff import Decisions
 
 
 def say(text, indent=2):
@@ -36,8 +39,9 @@ if __name__ == "__main__":
     p.add_argument("--draft", metavar="CONTROL")
     a = p.parse_args()
 
-    compliance = Compliance(Mapper(load_frameworks()), Registry())
+    compliance = Compliance(Mapper(load_frameworks()), Registry(), **cli_evidence()[0])
     writer = PolicyWriter(compliance)
+    approvals = Decisions(LiveRisk(compliance, RiskRegister(list(compliance.risks.values()))), writer).policy_approvals()
     if a.models:
         print_models(ModelRegister(compliance.registry.people, compliance.findings))
     elif a.draft:
@@ -58,9 +62,10 @@ if __name__ == "__main__":
         if policy_id not in compliance.policies:
             p.error(f"choose one of: {', '.join(i.removeprefix('POL-') for i in compliance.policies)}")
         for tier in (1, 2, 3):
-            print(writer.write(policy_id, tier))
+            print(writer.write(policy_id, tier, approvals.get(policy_id)))
     else:
-        paths = writer.save_all()
+        paths = writer.save_all(approvals=approvals)
         changes = sum(map(len, writer.changes.values()))
         print(f"{len(paths)} documents written to {FOLDER.relative_to(ROOT)}: {len(compliance.policies)} topics, 3 tiers each")
-        print(f"{changes} required changes written into the standards. All documents are drafts: a person must approve them.")
+        print(f"{changes} required changes written into the standards. {len(approvals)} of {len(compliance.policies)} topics approved, "
+              "the rest are drafts: python decide.py policy ...")

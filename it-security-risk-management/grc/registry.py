@@ -31,6 +31,14 @@ def _read(path):
     return json.loads(Path(path).read_text(encoding="utf-8"))
 
 
+def write_json(path, data):
+    """A crash while writing cannot leave half a file."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    new = path.with_suffix(".tmp")
+    new.write_text(json.dumps(data, indent=1, ensure_ascii=False), encoding="utf-8")
+    new.replace(path)
+
+
 def schema_problems(record, schema_name):
     """What is wrong with a record, compared with a frozen contract in shared/schemas/. Empty list = valid."""
     validator = Draft202012Validator(_read(SHARED / "schemas" / schema_name), format_checker=FORMATS)

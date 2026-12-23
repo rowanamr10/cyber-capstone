@@ -1,0 +1,32 @@
+{
+ "note": "Synthetic, all amounts in EGP per year and estimated by us. loss_share: part of the asset value lost in one event, by the highest of the financial, productivity and legal impact from 1 to 5. attempts_per_year: by threat from 1 to 5. success_rate: by weakness from 1 to 5. reduces: the share of the yearly loss that disappears. avoid: cost_egp null means that it is not possible.",
+ "loss_share": [0.01, 0.05, 0.1, 0.25, 0.5],
+ "attempts_per_year": [0.1, 0.25, 0.5, 1, 2],
+ "success_rate": [0.02, 0.05, 0.1, 0.25, 0.5],
+ "options": [
+  {"option_id": "S-01", "name": "Ownership checks in the code of the shop and the API", "strategy": "mitigate", "cost_egp": 60000, "control": "CTL-01", "reduces": {"R-01": 0.35, "R-02": 0.7}},
+  {"option_id": "S-02", "name": "Prepared database queries and code review", "strategy": "mitigate", "cost_egp": 80000, "control": "CTL-09", "reduces": {"R-01": 0.4, "R-02": 0.1}},
+  {"option_id": "S-03", "name": "Web application firewall", "strategy": "mitigate", "cost_egp": 120000, "control": "CTL-12", "reduces": {"R-01": 0.3, "R-02": 0.1, "R-03": 0.1}},
+  {"option_id": "S-04", "name": "Input and output filter for the chatbot", "strategy": "mitigate", "cost_egp": 45000, "control": "CTL-10", "reduces": {"R-03": 0.6}},
+  {"option_id": "S-05", "name": "Multi-factor sign-in for all staff", "strategy": "mitigate", "cost_egp": 25000, "control": "CTL-03", "reduces": {"R-04": 0.6, "R-05": 0.4}},
+  {"option_id": "S-06", "name": "Long random passwords for service accounts", "strategy": "mitigate", "cost_egp": 15000, "control": "CTL-03", "reduces": {"R-04": 0.3}},
+  {"option_id": "S-07", "name": "Monthly patching service", "strategy": "mitigate", "cost_egp": 50000, "control": "CTL-07", "reduces": {"R-05": 0.4, "R-07": 0.15}},
+  {"option_id": "S-08", "name": "Monitoring team, 24 hours a day", "strategy": "mitigate", "cost_egp": 250000, "control": "CTL-05", "reduces": {"R-04": 0.2, "R-05": 0.2, "R-06": 0.6}},
+  {"option_id": "S-09", "name": "DNS filter against hidden data leaks", "strategy": "mitigate", "cost_egp": 35000, "control": "CTL-12", "reduces": {"R-06": 0.3}},
+  {"option_id": "S-10", "name": "Offline backups with a restore test every month", "strategy": "mitigate", "cost_egp": 20000, "control": "CTL-15", "reduces": {"R-07": 0.7}},
+  {"option_id": "S-11", "name": "Second firewall that takes over when the first fails", "strategy": "mitigate", "cost_egp": 150000, "control": "CTL-12", "reduces": {"R-07": 0.2}},
+  {"option_id": "S-12", "name": "Data protection officer and a yearly breach exercise", "strategy": "mitigate", "cost_egp": 90000, "control": "CTL-21", "reduces": {"R-06": 0.1, "R-08": 0.6}},
+  {"option_id": "S-13", "name": "Cyber insurance (does not pay legal fines)", "strategy": "transfer", "cost_egp": 70000, "control": null, "reduces": {"R-01": 0.2, "R-06": 0.2, "R-07": 0.3}},
+  {"option_id": "S-14", "name": "Certified payment company handles all card data", "strategy": "transfer", "cost_egp": 110000, "control": null, "reduces": {"R-01": 0.3, "R-02": 0.3, "R-08": 0.1}}
+ ],
+ "avoid": {
+  "R-01": {"action": "Close the online shop", "cost_egp": null, "note": "not possible: the shop is the business"},
+  "R-02": {"action": "Close the API", "cost_egp": null, "note": "not possible: the shop needs the API"},
+  "R-03": {"action": "Switch off the chatbot", "cost_egp": 90000, "note": "customers get slower support"},
+  "R-04": {"action": "Work without a domain", "cost_egp": null, "note": "not possible: every system signs in through it"},
+  "R-05": {"action": "Work without the server", "cost_egp": null, "note": "not possible: the API runs on it"},
+  "R-06": {"action": "Work without a connection", "cost_egp": null, "note": "not possible: the company sells online"},
+  "R-07": {"action": "Keep no orders", "cost_egp": null, "note": "not possible: orders must be kept by law"},
+  "R-08": {"action": "Keep no personal data", "cost_egp": null, "note": "not possible: orders need a name and an address"}
+ }
+}

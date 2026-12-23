@@ -22,6 +22,9 @@ Setup (from this folder):
     python risks.py --weights financial=3,legal=2               # choose our own weights
     python risks.py --spof                                      # single points of failure
     python risks.py --stride                                    # threat model compared with Red and Blue
+    python treat.py                                             # the best strategy for every risk
+    python treat.py --budget 200000                             # the best safeguards for a budget
+    python decide.py                                            # decisions and signatures (see below)
     python live.py                                              # live risk (serve.py must run in another window)
     python serve.py        # API on http://127.0.0.1:8000, documentation on /docs
 
@@ -77,7 +80,7 @@ Step 3.8 receives them live. A framework that no asset is marked for (NIS2, NIST
 | 3 Procedure | operators | who, when, numbered steps, record to keep | `data/procedures.json` |
 
 The platform refuses content in the wrong tier, such as a number in a policy or a rule in a procedure. All documents are
-drafts until a person approves them. `python policies.py --draft CTL-02` asks Claude for a new procedure (needs an API key).
+drafts until the CISO signs them with `decide.py`. `python policies.py --draft CTL-02` asks Claude for a new procedure (needs an API key).
 
 `data/ai_models.json` lists the AI models of our three projects and the shop's chatbot. Ten questions are asked about each
 one: data, transfer, privileges, prompt injection, tests and so on. An "ok" that rests on our code names the file and the
@@ -128,5 +131,27 @@ The worst open problem decides, so many small findings never add up to a big one
 own choice. A finding affects a risk when it hits one of its assets and gets past one of its controls. If no risk is linked,
 the answer says so. Unverified findings, unknown assets and records that break the shared schemas are refused with code 422.
 
-The API has no login: it listens on this computer only. The commands `gaps.py`, `risks.py` and `policies.py` use the samples,
-the API uses the live evidence.
+The API has no login: it listens on this computer only. The commands use the evidence that the server
+received (`out/live.json`), or our samples while it has received nothing.
+
+## Treatment, budget and signed decisions
+
+`treat.py` compares **mitigate, transfer, avoid and accept** in money: ALE = asset value x share lost x attempts per year x
+success rate. It starts from the residual risk, so an open Red finding makes the matching safeguard worth more. `--budget`
+solves a knapsack problem. Safeguards on the same risk overlap, so their values cannot be added. We try every combination (at
+most 16 options), which gives the best answer and not an approximation. A tool like OR-Tools would only be needed for more.
+All amounts, rates and costs in `data/treatments.json` are synthetic. Reputation and safety are not turned into money.
+
+`decide.py` records what people decide. Accepting a risk, an exception to a control and a generated policy are locked in
+`PENDING_CISO_APPROVAL` until somebody signs with a passphrase:
+
+    python decide.py setup u-ciso
+    python decide.py accept R-03 --by u-owner-shop --until 2027-06-30 --reason "small loss"
+    python decide.py approve D-0001 --by u-ciso --reason "agreed until June"
+
+- The CISO may sign everything, the risk owner only an acceptance of a risk that is not high. Nobody signs their own request.
+- The signature (Ed25519) covers the whole decision. Editing `out/governance/decisions.json` afterwards shows as TAMPERED.
+- An approval stops counting when its date passes, when Red or Blue evidence raises the risk, or when the policy text changes.
+
+There is no login: whoever runs `setup` first owns that key, and a person with access to the files could delete a decision.
+A real company would connect this to its sign-in system. A decision does not lower a risk: only evidence does.

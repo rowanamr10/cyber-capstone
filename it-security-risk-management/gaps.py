@@ -12,6 +12,7 @@ from collections import Counter
 
 from grc.compliance import STATUSES, Compliance
 from grc.knowledge import load_frameworks
+from grc.live import cli_evidence
 from grc.mapping import Mapper
 from grc.registry import Registry
 
@@ -88,7 +89,7 @@ if __name__ == "__main__":
     a = p.parse_args()
 
     frameworks = load_frameworks()
-    compliance = Compliance(Mapper(frameworks), Registry())
+    compliance = Compliance(Mapper(frameworks), Registry(), **cli_evidence()[0])
     if a.framework and a.framework not in frameworks:
         p.error(f"choose one of: {', '.join(frameworks)}")
     try:

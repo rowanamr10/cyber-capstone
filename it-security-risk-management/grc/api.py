@@ -3,9 +3,13 @@
 3.5: gaps, drift and traceability (M09-03, M09-04).
 3.6: policy documents and AI model register (M08-03, M08-04).
 3.7: risk methods, single points of failure and STRIDE (M10-01, M10-02).
-3.8: API-03 findings and API-04 incidents, live risk (M01-04, M01-05, M10-03, M10-04)."""
+3.8: API-03 findings and API-04 incidents, live risk (M01-04, M01-05, M10-03, M10-04).
+3.9: treatment, budget and signed decisions (M11)."""
+from contextlib import contextmanager
+from typing import Literal
+
 from fastapi import Body, FastAPI, File, Form, HTTPException, Path, Query, Response, UploadFile
-from pydantic import BaseModel
+from pydantic import BaseModel, SecretStr
 
 from grc.compliance import Compliance
 from grc.conflicts import find_conflicts
@@ -18,7 +22,19 @@ from grc.registry import Registry
 from grc.reviews import REVIEWS, Reviews
 from grc.risk import RiskRegister
 from grc.search import build_index
+from grc.signoff import FOLDER, Decisions
 from grc.threat_model import ThreatModel
+from grc.treatment import Treatment
+
+
+@contextmanager
+def refusals():
+    try:
+        yield
+    except PermissionError as error:
+        raise HTTPException(403, str(error)) from error
+    except ValueError as error:
+        raise HTTPException(422, str(error)) from error
 
 
 class Decision(BaseModel):
@@ -29,7 +45,25 @@ class Decision(BaseModel):
     note: str
 
 
-def create_app(registry=None, frameworks=None, index=None, uploads=UPLOADS, reviews_file=REVIEWS, live_file=None):
+class Request(BaseModel):
+    kind: Literal["treat", "accept", "exception", "policy"]
+    target: str
+    by: str
+    reason: str
+    strategy: str = ""
+    asset: str = ""
+    until: str = ""
+
+
+class Signature(BaseModel):
+    by: str
+    passphrase: SecretStr
+    approve: bool
+    rationale: str
+
+
+def create_app(registry=None, frameworks=None, index=None, uploads=UPLOADS, reviews_file=REVIEWS, live_file=None,
+               decisions_folder=FOLDER):
     """live_file: keep the received evidence there and start from it. None: start from the samples, keep nothing."""
     registry = registry or Registry()
     frameworks = frameworks or load_frameworks()
@@ -40,6 +74,8 @@ def create_app(registry=None, frameworks=None, index=None, uploads=UPLOADS, revi
     writer = PolicyWriter(compliance)
     register = RiskRegister(list(compliance.risks.values()))
     live = LiveRisk(compliance, register, live_file)
+    treatment = Treatment(live)
+    decisions = Decisions(live, writer, decisions_folder)
     threats = ThreatModel(registry, compliance.findings, compliance.incidents)
     app = FastAPI(title="GRC platform (CNC 419)", version="1.0")
 
@@ -119,7 +155,9 @@ def create_app(registry=None, frameworks=None, index=None, uploads=UPLOADS, revi
     def policy(policy_id: str, tier: int = Path(ge=1, le=3)):
         if policy_id not in compliance.policies:
             raise HTTPException(404, f"unknown policy {policy_id}")
-        return {"document_id": writer.ids(policy_id)[tier], "tier": tier, "status": "draft", "markdown": writer.write(policy_id, tier)}
+        approval = decisions.policy_approvals().get(policy_id)
+        return {"document_id": writer.ids(policy_id)[tier], "tier": tier, "status": "approved" if approval else "draft",
+                "markdown": writer.write(policy_id, tier, approval)}
 
     @app.get("/api/v1/ai-models", summary="The AI models in use and the result of every governance check")
     def ai_models():
@@ -160,6 +198,36 @@ def create_app(registry=None, frameworks=None, index=None, uploads=UPLOADS, revi
     @app.get("/api/v1/risks/history", summary="Every message that arrived, with the risk before and after")
     def risk_history():
         return live.history
+
+    @app.get("/api/v1/treatments/{risk_id}", summary="Mitigate, transfer, avoid and accept for one risk")
+    def treatments(risk_id: str):
+        if risk_id not in treatment.risks:
+            raise HTTPException(404, f"unknown risk {risk_id}")
+        return treatment.workbench(risk_id)
+
+    @app.get("/api/v1/budget", summary="The best combination of safeguards for a budget")
+    def budget(egp: int = Query(ge=0)):
+        return treatment.optimize(egp)
+
+    @app.get("/api/v1/decisions", summary="Every decision, its signature and whether it still counts today")
+    def list_decisions():
+        return decisions.all()
+
+    @app.post("/api/v1/decisions", status_code=201, summary="Ask for a decision. Acceptance, exception and policy wait for the CISO")
+    def ask(r: Request):
+        with refusals():
+            if r.kind == "treat":
+                return decisions.treat(r.target, r.strategy, r.by, r.reason)
+            if r.kind == "accept":
+                return decisions.accept(r.target, r.by, r.reason, r.until)
+            if r.kind == "exception":
+                return decisions.exception(r.target, r.asset, r.by, r.reason, r.until)
+            return decisions.policy(r.target, r.by, r.reason)
+
+    @app.post("/api/v1/decisions/{decision_id}/signature", summary="The CISO or the risk owner approves or rejects, with a passphrase")
+    def sign(decision_id: str, x: Signature):
+        with refusals():
+            return decisions.sign(decision_id, x.by, x.passphrase.get_secret_value(), x.approve, x.rationale)
 
     @app.get("/api/v1/dependencies", summary="Single points of failure and recovery times that contradict each other")
     def dependencies():
