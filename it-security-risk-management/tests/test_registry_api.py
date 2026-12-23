@@ -6,9 +6,15 @@ import pytest
 from fastapi.testclient import TestClient
 
 from grc.api import create_app
+from grc.knowledge import load_frameworks
 from grc.registry import ROOT, Registry, schema_problems
+from grc.search import SearchIndex
 
 ENTERPRISE = json.loads((ROOT / "data" / "enterprise.json").read_text(encoding="utf-8"))
+
+
+def make_client():
+    return TestClient(create_app(index=SearchIndex(load_frameworks())))  # keyword search only: fast
 
 
 def test_every_asset_has_an_owner_a_value_and_a_tier():
@@ -43,7 +49,7 @@ def test_a_profile_that_breaks_the_contract_is_refused():
 
 
 def test_api_01_matches_the_frozen_contract_and_is_fast():
-    client = TestClient(create_app())
+    client = make_client()
     start = time.perf_counter()
     response = client.get("/api/v1/assets/profile")
     assert time.perf_counter() - start < 0.5  # SRS M01-02: under 500 ms
@@ -53,5 +59,5 @@ def test_api_01_matches_the_frozen_contract_and_is_fast():
 
 
 def test_api_01_does_not_leak_internal_fields():
-    body = TestClient(create_app()).get("/api/v1/assets/profile").text
+    body = make_client().get("/api/v1/assets/profile").text
     assert "value_egp" not in body and "owner" not in body
