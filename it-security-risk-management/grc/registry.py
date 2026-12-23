@@ -6,6 +6,7 @@ data/enterprise.json     what only GRC knows: owner, value, kind of data, depend
 Both are joined on asset_id. A mistake in the data stops the platform at startup with a clear message.
 """
 import json
+from datetime import datetime
 from pathlib import Path
 
 from jsonschema import Draft202012Validator, FormatChecker
@@ -15,13 +16,24 @@ SHARED = ROOT.parent / "shared"
 ROLES = {"ciso", "risk_owner", "compliance_officer", "red_operator", "soc_analyst", "admin"}
 
 
+FORMATS = FormatChecker()
+
+
+@FORMATS.checks("date-time", raises=ValueError)
+def _utc_time(text):
+    """jsonschema skips this format unless an extra package is installed, and the contract asks for UTC with a Z."""
+    if isinstance(text, str):
+        datetime.strptime(text, "%Y-%m-%dT%H:%M:%S.%fZ" if "." in text else "%Y-%m-%dT%H:%M:%SZ")
+    return True
+
+
 def _read(path):
     return json.loads(Path(path).read_text(encoding="utf-8"))
 
 
 def schema_problems(record, schema_name):
     """What is wrong with a record, compared with a frozen contract in shared/schemas/. Empty list = valid."""
-    validator = Draft202012Validator(_read(SHARED / "schemas" / schema_name), format_checker=FormatChecker())
+    validator = Draft202012Validator(_read(SHARED / "schemas" / schema_name), format_checker=FORMATS)
     return [f"{'.'.join(map(str, e.path)) or 'record'}: {e.message}" for e in validator.iter_errors(record)]
 
 

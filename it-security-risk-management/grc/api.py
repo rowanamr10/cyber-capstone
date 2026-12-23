@@ -2,14 +2,16 @@
 3.4: mappings, conflicts and human decisions (M09-01, M09-02, E03-01).
 3.5: gaps, drift and traceability (M09-03, M09-04).
 3.6: policy documents and AI model register (M08-03, M08-04).
-3.7: risk methods, single points of failure and STRIDE (M10-01, M10-02)."""
-from fastapi import FastAPI, File, Form, HTTPException, Path, Query, UploadFile
+3.7: risk methods, single points of failure and STRIDE (M10-01, M10-02).
+3.8: API-03 findings and API-04 incidents, live risk (M01-04, M01-05, M10-03, M10-04)."""
+from fastapi import Body, FastAPI, File, Form, HTTPException, Path, Query, Response, UploadFile
 from pydantic import BaseModel
 
 from grc.compliance import Compliance
 from grc.conflicts import find_conflicts
 from grc.ingest import MAX_BYTES, ingest, save_upload
 from grc.knowledge import UPLOADS, load_frameworks, prepare
+from grc.live import LiveRisk, Rejected, stored_evidence
 from grc.mapping import Mapper
 from grc.policies import PolicyWriter
 from grc.registry import Registry
@@ -27,15 +29,17 @@ class Decision(BaseModel):
     note: str
 
 
-def create_app(registry=None, frameworks=None, index=None, uploads=UPLOADS, reviews_file=REVIEWS):
+def create_app(registry=None, frameworks=None, index=None, uploads=UPLOADS, reviews_file=REVIEWS, live_file=None):
+    """live_file: keep the received evidence there and start from it. None: start from the samples, keep nothing."""
     registry = registry or Registry()
     frameworks = frameworks or load_frameworks()
     index = index or build_index(frameworks)
     mapper = Mapper(frameworks, index)
     reviews = Reviews(mapper, reviews_file)
-    compliance = Compliance(mapper, registry)
+    compliance = Compliance(mapper, registry, **(stored_evidence(live_file) if live_file else {}))
     writer = PolicyWriter(compliance)
     register = RiskRegister(list(compliance.risks.values()))
+    live = LiveRisk(compliance, register, live_file)
     threats = ThreatModel(registry, compliance.findings, compliance.incidents)
     app = FastAPI(title="GRC platform (CNC 419)", version="1.0")
 
@@ -126,6 +130,36 @@ def create_app(registry=None, frameworks=None, index=None, uploads=UPLOADS, revi
         if method not in register.methods:
             raise HTTPException(404, f"unknown method, use one of: {', '.join(register.methods)}")
         return register.assess(method)
+
+    @app.post("/api/v1/findings", status_code=201, summary="API-03: verified Red Team findings (JSON or SARIF 2.1.0)")
+    def findings(response: Response, message: dict = Body()):
+        try:
+            results = live.receive_findings(message)
+        except Rejected as error:
+            raise HTTPException(422, str(error)) from error
+        if all(r["status"] == "already known" for r in results):
+            response.status_code = 200
+        return {"results": results} if "runs" in message else results[0]
+
+    @app.post("/api/v1/incidents", status_code=201, summary="API-04: Blue Team incidents and containment")
+    def incidents(response: Response, record: dict = Body()):
+        try:
+            result = live.receive_incident(record)
+        except Rejected as error:
+            raise HTTPException(422, str(error)) from error
+        if result["status"] != "new":
+            response.status_code = 200  # the same incident again, or its newer status
+        return result
+
+    @app.get("/api/v1/risks/live", summary="Planned, inherent and residual risk with the evidence behind them")
+    def live_risks(method: str = "NIST"):
+        if method not in register.methods:
+            raise HTTPException(404, f"unknown method, use one of: {', '.join(register.methods)}")
+        return list(live.scores(method).values())
+
+    @app.get("/api/v1/risks/history", summary="Every message that arrived, with the risk before and after")
+    def risk_history():
+        return live.history
 
     @app.get("/api/v1/dependencies", summary="Single points of failure and recovery times that contradict each other")
     def dependencies():

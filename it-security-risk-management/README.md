@@ -22,6 +22,7 @@ Setup (from this folder):
     python risks.py --weights financial=3,legal=2               # choose our own weights
     python risks.py --spof                                      # single points of failure
     python risks.py --stride                                    # threat model compared with Red and Blue
+    python live.py                                              # live risk (serve.py must run in another window)
     python serve.py        # API on http://127.0.0.1:8000, documentation on /docs
 
 The first search downloads a small language model (about 80 MB) that runs locally.
@@ -98,7 +99,7 @@ No AI is involved in a score. Compare the levels (low, medium, high) of two meth
 | EBIOS RM | scales yes, the method leaves the grid to the organization |
 
 Check the tables marked "from memory" against the official documents before the report cites them. The scores are the risk
-with the controls as described today. They do not yet react to Red findings and Blue incidents: that is step 3.8.
+with the controls as described. The next section shows how Red and Blue change them.
 
 `risks.py --spof` follows `depends_on` in `data/enterprise.json`: an asset that others need and that has no second instance
 is a single point of failure. It also shows assets that may be down longer than something that needs them.
@@ -106,3 +107,26 @@ is a single point of failure. It also shows assets that may be down longer than 
 `data/threats.json` has one threat per STRIDE category for each type of asset. A Red finding proves a threat only when the
 asset, the STRIDE category and the CWE all match, so the model can also miss one. It misses our attack chain, because it
 lists single threats and not combinations.
+
+## Live risk from Red and Blue
+
+    python serve.py --fresh                                             # window 1
+    python live.py --red ../software-security/out/findings.json         # window 2: Red findings raise the risk
+    cd ../fundamentals-of-cybersecurity
+    python export.py --grc http://127.0.0.1:8000                        # Blue incidents and re-tests lower it again
+    cd ../it-security-risk-management
+    python live.py                                                      # planned, inherent and residual risk
+
+- **planned**: our estimate, the controls work as described.
+- **inherent**: raised by proof. A verified finding sets the weakness to 5 when the attack needs no account, victim or special
+  condition (from its CVSS vector), otherwise to 4. An attack that Blue saw sets it to 4. The threat goes to 5 only for an
+  attack outside our exercises, because our own Red Team is not a real attacker.
+- **residual**: lowered by Blue. Blocked by a virtual patch or cleaned up: back to the plan, never below it. Contained: one
+  step lower. Open or waiting for approval: no change.
+
+The worst open problem decides, so many small findings never add up to a big one. The numbers are in `grc/live.py` and are our
+own choice. A finding affects a risk when it hits one of its assets and gets past one of its controls. If no risk is linked,
+the answer says so. Unverified findings, unknown assets and records that break the shared schemas are refused with code 422.
+
+The API has no login: it listens on this computer only. The commands `gaps.py`, `risks.py` and `policies.py` use the samples,
+the API uses the live evidence.
