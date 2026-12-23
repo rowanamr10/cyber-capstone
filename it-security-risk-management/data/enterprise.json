@@ -1,0 +1,66 @@
+{
+  "organization": {
+    "name": "Nile Demo Shop",
+    "note": "Synthetic company. No real people, money or systems.",
+    "currency": "EGP"
+  },
+  "people": [
+    {"user_id": "u-ciso", "name": "Demo CISO", "role": "ciso"},
+    {"user_id": "u-owner-shop", "name": "Demo Head of E-commerce", "role": "risk_owner"},
+    {"user_id": "u-owner-it", "name": "Demo Head of IT", "role": "risk_owner"},
+    {"user_id": "u-compliance", "name": "Demo Compliance Officer", "role": "compliance_officer"},
+    {"user_id": "u-red", "name": "Demo Red Operator", "role": "red_operator"},
+    {"user_id": "u-soc", "name": "Demo SOC Analyst", "role": "soc_analyst"},
+    {"user_id": "u-admin", "name": "Demo Admin", "role": "admin"}
+  ],
+  "assets": {
+    "AST-WEB-01": {
+      "name": "Online shop",
+      "type": "web_app",
+      "owner": "u-owner-shop",
+      "value_egp": 5000000,
+      "data": ["personal", "payment"],
+      "depends_on": ["AST-API-01", "AST-FW-01"]
+    },
+    "AST-API-01": {
+      "name": "Orders and payments API",
+      "type": "api",
+      "owner": "u-owner-shop",
+      "value_egp": 3000000,
+      "data": ["personal", "payment"],
+      "depends_on": ["AST-LNX-01", "AST-FW-01"]
+    },
+    "AST-BOT-01": {
+      "name": "Customer support chatbot",
+      "type": "llm_chatbot",
+      "owner": "u-owner-shop",
+      "value_egp": 500000,
+      "data": ["personal"],
+      "depends_on": ["AST-API-01", "AST-FW-01"]
+    },
+    "AST-DC-01": {
+      "name": "Windows domain controller",
+      "type": "windows_ad",
+      "owner": "u-owner-it",
+      "value_egp": 4000000,
+      "data": ["credentials"],
+      "depends_on": ["AST-FW-01"]
+    },
+    "AST-LNX-01": {
+      "name": "Linux application server",
+      "type": "linux_host",
+      "owner": "u-owner-it",
+      "value_egp": 1000000,
+      "data": ["personal"],
+      "depends_on": ["AST-DC-01", "AST-FW-01"]
+    },
+    "AST-FW-01": {
+      "name": "FortiGate firewall",
+      "type": "firewall",
+      "owner": "u-owner-it",
+      "value_egp": 1500000,
+      "data": [],
+      "depends_on": []
+    }
+  }
+}
