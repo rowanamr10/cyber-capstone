@@ -88,10 +88,15 @@ class PolicyWriter:
             lines.append(f"- Carried out by: {ids[tier + 1]}")
         return [*lines, ""]
 
-    def write(self, policy_id, tier):
-        """One document as Markdown."""
+    def write(self, policy_id, tier, approval=None):
+        """One document as Markdown. approval: the signed decision of step 3.9, only when it is still valid."""
         policy, controls = self.c.policies[policy_id], self.controls_of(policy_id)
-        return "\n".join({1: self._policy, 2: self._standard, 3: self._procedure}[tier](policy, controls)) + "\n"
+        text = "\n".join({1: self._policy, 2: self._standard, 3: self._procedure}[tier](policy, controls)) + "\n"
+        if approval:
+            signer = self.c.registry.people[approval["signed_by"]]["name"]
+            text = text.replace(f"DRAFT, not valid until {self.approver} approves it",
+                                f"APPROVED by {signer} on {approval['signed_utc'][:10]} ({approval['decision_id']})", 1)
+        return text
 
     def _policy(self, policy, controls):
         frameworks = self.c.mapper.frameworks
@@ -126,12 +131,12 @@ class PolicyWriter:
                       f"Keep as proof: {p['record']}", ""]
         return lines[:-1]
 
-    def save_all(self, folder=FOLDER):
+    def save_all(self, folder=FOLDER, approvals=None):
         folder.mkdir(parents=True, exist_ok=True)
         paths = []
         for policy_id in self.c.policies:
             for tier, name in self.ids(policy_id).items():
                 path = folder / f"{name}.md"
-                path.write_text(self.write(policy_id, tier), encoding="utf-8")
+                path.write_text(self.write(policy_id, tier, (approvals or {}).get(policy_id)), encoding="utf-8")
                 paths.append(path)
         return paths

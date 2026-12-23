@@ -14,6 +14,7 @@ from collections import Counter
 
 from grc.compliance import Compliance
 from grc.knowledge import load_frameworks
+from grc.live import cli_evidence
 from grc.mapping import Mapper
 from grc.registry import Registry
 from grc.risk import RiskRegister
@@ -90,7 +91,7 @@ if __name__ == "__main__":
     p.add_argument("--stride", nargs="?", const="", metavar="ASSET")
     a = p.parse_args()
 
-    compliance = Compliance(Mapper(load_frameworks()), Registry())
+    compliance = Compliance(Mapper(load_frameworks()), Registry(), **cli_evidence()[0])
     register = RiskRegister(list(compliance.risks.values()))
     model = ThreatModel(compliance.registry, compliance.findings, compliance.incidents)
     if a.weights:
