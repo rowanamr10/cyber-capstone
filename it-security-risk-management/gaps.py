@@ -30,7 +30,7 @@ def print_summary(compliance):
 
 def print_framework(compliance, framework_id):
     for g in compliance.gaps(framework_id):
-        print(f"\n{g['status'].upper():<14} {g['req_id']}  {g['title']}   [{', '.join(g['controls']) or 'no control'}]")
+        print(f"\n{g['status'].upper():<14} {g['req_id']}  {g['title']}   [{', '.join(g['controls'] or g['ai_models']) or 'no control'}]")
         for m in g["missing"]:
             say(f"missing: {m}", 15)
         if g["failed_controls"]:
@@ -62,12 +62,15 @@ def print_trace(compliance, req_id):
     print(f"  status: {t['status']}")
     for m in t["missing"]:
         say(f"missing: {m}")
-    if not t["chain"]:
+    if t["ai_models"]:
+        print(f"  AI MODELS checked: {', '.join(t['ai_models'])} (python policies.py --models)")
+    elif not t["chain"]:
         print("  MISSING LINK: no control")
     for link in t["chain"]:
         print()
         say(f"CONTROL {link['control_id']} {link['name']}: {link['text']}", 2)
-        say(f"POLICY {link['policy']['policy_id']} {link['policy']['title']}", 4)
+        topic = link["policy"]["policy_id"].removeprefix("POL-")
+        say(f"POLICY {link['policy']['policy_id']} {link['policy']['title']} -> STD-{topic} -> SOP-{topic}", 4)
         for e in link["evidence"]:
             say(f"EVIDENCE {e['team']} {e['id'][:8]} {e['asset']}: {e['result']}, {e['what']} ({e['now']})", 4)
         for r in link["risks"]:

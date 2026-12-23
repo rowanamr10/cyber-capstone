@@ -15,6 +15,7 @@ A control description is compared with each clause by the same engine as in step
 import json
 import re
 
+from grc.ai_models import ModelRegister
 from grc.mapping import DUTIES, find_duties, time_limits
 from grc.obligations import parse_obligations
 from grc.registry import ROOT, schema_problems
@@ -36,7 +37,8 @@ def framework_key(label):
 
 
 class Compliance:
-    def __init__(self, mapper, registry, controls=None, policies=None, risks=None, findings=None, incidents=None):
+    def __init__(self, mapper, registry, controls=None, policies=None, risks=None, findings=None, incidents=None,
+                 models=None):
         """findings, incidents: API-03 and API-04 records. Default: samples from our Red and Blue Team runs."""
         data = ROOT / "data"
         self.mapper, self.registry = mapper, registry
@@ -52,6 +54,7 @@ class Compliance:
             c["assets"] = list(registry.assets) if c["assets"] == "all" else c["assets"]
             c["title"], c["obligations"] = c["name"], parse_obligations(c["text"])
             c["duties"], c["limits"] = find_duties(c), time_limits(c)
+        self.models = models or ModelRegister(registry.people, self.findings)
         problems = self._check()
         if problems:
             raise ValueError("Bad compliance data:\n  " + "\n  ".join(problems))
@@ -131,8 +134,13 @@ class Compliance:
             status, missing = "not met", [LABELS[d] for d in core]
         else:
             status = "drift" if failed else "partly met" if missing else "met"
+        checked = self.models.for_clause(req_id) if status == "check by hand" else []  # ISO 42001: ask the AI register
+        if checked:
+            missing = [f"{model_id}: {c['question']} {c['reason']}" for model_id, c in checked if c["result"] == "gap"]
+            status = "not met" if len(missing) == len(checked) else "partly met" if missing else "met"
         return {"req_id": req_id, "title": requirement["title"], "status": status, "missing": missing,
-                "controls": [c["control_id"] for c in linked], "failed_controls": failed}
+                "controls": [c["control_id"] for c in linked], "failed_controls": failed,
+                "ai_models": [model_id for model_id, _ in checked]}
 
     @staticmethod
     def _fast_enough(kind, hours, ours):
@@ -182,5 +190,5 @@ class Compliance:
             broken = ([] if evidence else ["no Red or Blue evidence yet"]) + ([] if risks else ["no risk linked"])
             result["chain"].append({
                 "control_id": c, "name": control["name"], "text": control["text"], "owner": control["owner"],
-                "policy": self.policies[control["policy"]], "evidence": evidence, "risks": risks, "missing_links": broken})
+                "policy": {k: self.policies[control["policy"]][k] for k in ("policy_id", "title")}, "evidence": evidence, "risks": risks, "missing_links": broken})
         return result
