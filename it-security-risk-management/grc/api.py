@@ -1,8 +1,10 @@
 """The GRC web API. 3.1: API-01 (SRS M01-02). 3.2: frameworks and search (M08-01). 3.3: upload (M08-02).
-3.4: mappings, conflicts and human decisions (M09-01, M09-02, E03-01)."""
+3.4: mappings, conflicts and human decisions (M09-01, M09-02, E03-01).
+3.5: gaps, drift and traceability (M09-03, M09-04)."""
 from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
 from pydantic import BaseModel
 
+from grc.compliance import Compliance
 from grc.conflicts import find_conflicts
 from grc.ingest import MAX_BYTES, ingest, save_upload
 from grc.knowledge import UPLOADS, load_frameworks, prepare
@@ -26,6 +28,7 @@ def create_app(registry=None, frameworks=None, index=None, uploads=UPLOADS, revi
     index = index or build_index(frameworks)
     mapper = Mapper(frameworks, index)
     reviews = Reviews(mapper, reviews_file)
+    compliance = Compliance(mapper, registry)
     app = FastAPI(title="GRC platform (CNC 419)", version="1.0")
 
     @app.get("/api/v1/assets/profile", summary="API-01: asset criticality for the Red and Blue Teams")
@@ -82,5 +85,22 @@ def create_app(registry=None, frameworks=None, index=None, uploads=UPLOADS, revi
             raise HTTPException(404, error.args[0]) from error
         except ValueError as error:
             raise HTTPException(422, str(error)) from error
+
+    @app.get("/api/v1/compliance/gaps", summary="Status of every clause of one framework, and what is missing")
+    def gaps(framework: str):
+        if framework not in frameworks:
+            raise HTTPException(404, f"unknown framework {framework}")
+        return compliance.gaps(framework)
+
+    @app.get("/api/v1/compliance/drift", summary="Controls that a Red Team attack got past, and the clauses affected")
+    def drift():
+        return compliance.drift()
+
+    @app.get("/api/v1/trace", summary="Clause -> control -> policy -> evidence -> risk")
+    def trace(clause: str):
+        try:
+            return compliance.trace(clause)
+        except KeyError as error:
+            raise HTTPException(404, error.args[0]) from error
 
     return app

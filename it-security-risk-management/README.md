@@ -9,6 +9,11 @@ Setup (from this folder):
     python map.py GDPR PDPL                                     # map two frameworks
     python map.py --explain "GDPR:Art. 33(1)" "PDPL:Art. 7(1)"  # why, with evidence
     python map.py --conflicts                                   # obligations that need legal review
+    python gaps.py                                              # gaps in every framework
+    python gaps.py PCIDSS                                       # clause by clause, with what is missing
+    python gaps.py --nuances                                    # enough for one framework, not for another
+    python gaps.py --drift                                      # what a Red Team attack broke
+    python gaps.py --trace "PCIDSS:6.2.4"                       # clause, control, policy, evidence, risk
     python serve.py        # API on http://127.0.0.1:8000, documentation on /docs
 
 The first search downloads a small language model (about 80 MB) that runs locally.
@@ -34,9 +39,20 @@ Accuracy (`python map.py --evaluate`, after uploading NIS2):
 | Check | Result |
 |---|---|
 | Related pairs found, 76 labelled pairs | 60 of 61, none wrongly linked |
-| Exactly the same relation as the label | 56 of 76 |
+| Exactly the same relation as the label | 57 of 76 |
 | First run on two laws it had never seen (DORA, Cyber Resilience Act) | 16 of 33 related pairs found, 0 of 20 unrelated pairs linked |
 
 The duty list was written with the first set in view, so only the last row is an independent check. It was later extended
 with what it missed there (now 31 of 33). For a new law expect missed links: they appear as "no counterpart found" with
 the three closest clauses to check by hand. The labels are a first draft: two team members must label them independently.
+
+## Gaps, drift and traceability
+
+`data/controls.json` says what the demo company does today. `gaps.py` compares it with every clause using the same engine:
+
+- **met / partly met / not met**: what the control descriptions cover. "Met" is about what is written, not proof that it works.
+- **drift**: a verified Red Team finding got past a control the clause relies on, on an asset the framework applies to.
+- **check by hand**: the engine recognises no duty in the clause, so it does not guess.
+
+`data/samples/red_findings.json` and `blue_incidents.json` are real outputs of our Red and Blue projects from lab runs.
+Step 3.8 receives them live. A framework that no asset is marked for (NIS2, NIST SP 800-30) is checked on all assets.
