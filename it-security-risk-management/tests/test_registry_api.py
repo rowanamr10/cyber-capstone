@@ -6,7 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from grc.api import create_app
-from grc.knowledge import load_frameworks
+from grc.knowledge import FRAMEWORKS, load_frameworks
 from grc.registry import ROOT, Registry, schema_problems
 from grc.search import SearchIndex
 
@@ -14,7 +14,8 @@ ENTERPRISE = json.loads((ROOT / "data" / "enterprise.json").read_text(encoding="
 
 
 def make_client():
-    return TestClient(create_app(index=SearchIndex(load_frameworks())))  # keyword search only: fast
+    frameworks = load_frameworks(FRAMEWORKS)
+    return TestClient(create_app(frameworks=frameworks, index=SearchIndex(frameworks)))  # keyword search only: fast
 
 
 def test_every_asset_has_an_owner_a_value_and_a_tier():

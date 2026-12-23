@@ -10,6 +10,8 @@ import math
 import re
 from collections import Counter
 
+import numpy as np
+
 from grc.knowledge import all_requirements
 
 STOP = set("a about all an and any are as at be been but by can could did do does everything for from had has have he "
@@ -27,13 +29,23 @@ def words(text):
 class SearchIndex:
     def __init__(self, frameworks, embed=None):
         """embed: function texts -> vectors. Without it only the keyword search runs."""
-        self.requirements = all_requirements(frameworks)
-        texts = [f"{r['title']}. {r['text']}" for r in self.requirements]
-        self.counts = [Counter(words(t)) for t in texts]
+        self.embed = embed
+        self.requirements, self.counts, self.vectors = [], [], None
+        self._add(all_requirements(frameworks))
+
+    def add(self, framework):
+        """Make one more framework searchable without rebuilding the others."""
+        self._add(framework["requirements"])
+
+    def _add(self, requirements):
+        texts = [f"{r['title']}. {r.get('focus', r['text'])}" for r in requirements]
+        self.requirements += requirements
+        self.counts += [Counter(words(t)) for t in texts]
         self.lengths = [sum(c.values()) for c in self.counts]
         self.document_frequency = Counter(w for c in self.counts for w in c)
-        self.embed = embed
-        self.vectors = embed(texts) if embed else None
+        if self.embed and texts:
+            new = self.embed(texts)
+            self.vectors = new if self.vectors is None else np.vstack([self.vectors, new])
 
     def _bm25(self, query, i, k1=1.5, b=0.75):
         average = sum(self.lengths) / len(self.lengths)

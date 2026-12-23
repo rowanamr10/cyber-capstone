@@ -1,12 +1,13 @@
-"""The GRC web API. 3.1: API-01 (SRS M01-02). 3.2: frameworks and search (M08-01)."""
-from fastapi import FastAPI, HTTPException, Query
+"""The GRC web API. 3.1: API-01 (SRS M01-02). 3.2: frameworks and search (M08-01). 3.3: upload (M08-02)."""
+from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
 
-from grc.knowledge import load_frameworks
+from grc.ingest import MAX_BYTES, ingest, save_upload
+from grc.knowledge import UPLOADS, load_frameworks, prepare
 from grc.registry import Registry
 from grc.search import build_index
 
 
-def create_app(registry=None, frameworks=None, index=None):
+def create_app(registry=None, frameworks=None, index=None, uploads=UPLOADS):
     registry = registry or Registry()
     frameworks = frameworks or load_frameworks()
     index = index or build_index(frameworks)
@@ -27,5 +28,19 @@ def create_app(registry=None, frameworks=None, index=None):
         if framework and framework not in frameworks:
             raise HTTPException(404, f"unknown framework {framework}")
         return index.search(q, framework, top)
+
+    @app.post("/api/v1/frameworks", status_code=201, summary="Upload a new regulation (PDF)")
+    def upload(file: UploadFile = File(), framework_id: str = Form(), name: str = Form(min_length=2)):
+        if framework_id in frameworks:
+            raise HTTPException(409, f"{framework_id} is already loaded")
+        try:
+            framework = ingest(file.file.read(MAX_BYTES + 1), framework_id, name, file_name=file.filename or "upload.pdf")
+        except ValueError as error:
+            raise HTTPException(422, str(error)) from error
+        save_upload(framework, uploads)
+        frameworks[framework_id] = prepare(framework)
+        index.add(framework)  # searchable immediately
+        return {k: framework[k] for k in ("framework_id", "name", "source_sha256", "note", "clause_count")} | {
+            "requirement_count": len(framework["requirements"])}
 
     return app
