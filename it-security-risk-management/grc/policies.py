@@ -44,6 +44,7 @@ class PolicyWriter:
         self.procedures = procedures if procedures is not None else load_procedures()
         self.approver = next(p["name"] for p in compliance.registry.people.values() if p["role"] == "ciso")
         self.served, self.changes = self._demands()
+        self.lessons = {}  # control -> [(change, source)] from signed after-action reviews (step 3.10)
         problems = [f"{p['policy_id']}: {x}" for p in compliance.policies.values() for x in check_tier(1, p["commitments"])]
         for control_id, control in compliance.controls.items():
             problems += [f"{control_id}: {x}" for x in check_tier(2, [control["text"]])]
@@ -119,6 +120,9 @@ class PolicyWriter:
             if self.changes[control_id]:
                 lines += ["", "Required changes, so that the rule is enough for every framework that applies to us:", ""]
                 lines += [f"- [ ] {m}. Asked by {', '.join(refs)}" for m, refs in self.changes[control_id].items()]
+            if self.lessons.get(control_id):
+                lines += ["", "Required changes, learned from incidents:", ""]
+                lines += [f"- [ ] {change}. Asked by {source}" for change, source in self.lessons[control_id]]
             lines.append("")
         return lines[:-1]
 

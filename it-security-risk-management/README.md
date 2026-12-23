@@ -25,6 +25,10 @@ Setup (from this folder):
     python treat.py                                             # the best strategy for every risk
     python treat.py --budget 200000                             # the best safeguards for a budget
     python decide.py                                            # decisions and signatures (see below)
+    python recovery.py                                          # recovery plans: RTO + WRT <= MTD, and RPO on its own
+    python recovery.py --sites --budget 600000                  # cold, warm, hot, mirrored or shared site
+    python recovery.py --sla data/samples/sla_weak.pdf          # vague or missing terms in a supplier contract
+    python incident.py                                          # incidents, breach clocks, after-action reviews
     python live.py                                              # live risk (serve.py must run in another window)
     python serve.py        # API on http://127.0.0.1:8000, documentation on /docs
 
@@ -155,3 +159,31 @@ All amounts, rates and costs in `data/treatments.json` are synthetic. Reputation
 
 There is no login: whoever runs `setup` first owns that key, and a person with access to the files could delete a decision.
 A real company would connect this to its sign-in system. A decision does not lower a risk: only evidence does.
+
+## Recovery planning
+
+`recovery.py` checks two separate rules for every asset. **RTO + WRT <= MTD** looks forward from the failure, and a plan that
+breaks it is refused, also when it is in `data/continuity.json`. **Data copy <= RPO** looks backward and is reported on its own.
+Plans are also compared: a system cannot run before the systems that it needs. `--sites` chooses the cheapest site that is fast
+enough for the system and for everything that depends on it. With a budget, the most critical systems come first, always
+together with what they need.
+
+`--sla` reads a contract (PDF or text) with rules, not AI. It flags terms without a number or a consequence, compares the
+allowed downtime with our MTD and lists missing subjects. A flag means that a lawyer should look. An unusual wording can be missed.
+
+## After an incident
+
+    python incident.py breach AST-WEB-01 --by u-compliance --what "..." --people 1200    # the clock starts
+    python incident.py draft B-0001                                                      # a notice to complete and send
+    python incident.py sent B-0001 "PDPL:Art. 7(1)" --by u-compliance                    # a person sent it
+    python incident.py review 64156c28                                                   # after-action review
+    python decide.py review 64156c28 --by u-soc --reason "complete"                      # then the CISO signs with decide.py
+
+- The limits come from the clauses in the knowledge base: 72 hours for the authority (GDPR and PDPL), without undue delay for
+  people (GDPR), three working days after telling the Center (PDPL). Friday and Saturday are not working days. Public holidays
+  are not known to the platform. All times are UTC. The platform never sends a notice.
+- A review compares MTTD, MTTC and MTTR with our targets. For an open incident the time is still running, so it says "at least".
+  An attack that only the Red Team saw has no times: that is its main lesson.
+- When the CISO signs a review, its recommendations appear in the standards of `policies.py`, and those need a new approval.
+
+Plans, site costs, targets and contracts are synthetic. The compliance officer and a lawyer decide what is a breach.

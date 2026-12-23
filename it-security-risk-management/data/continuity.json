@@ -1,0 +1,35 @@
+{
+ "note": "Synthetic. plans: our recovery plan per asset, in minutes. rto = the system runs again, wrt = people checked the data and work again, data_copy = time between two copies of the data. sites: typical values chosen by us, cost per system and year in EGP. targets: response times we promise, in seconds, by criticality tier. csirt: who does what in a crisis. escalation: who is called, and within how many minutes, by severity.",
+ "plans": {
+  "AST-WEB-01": {"rto": 120, "wrt": 60, "data_copy": 15},
+  "AST-API-01": {"rto": 180, "wrt": 60, "data_copy": 30},
+  "AST-BOT-01": {"rto": 480, "wrt": 120, "data_copy": 1440},
+  "AST-DC-01": {"rto": 60, "wrt": 30, "data_copy": 30},
+  "AST-LNX-01": {"rto": 240, "wrt": 120, "data_copy": 60},
+  "AST-FW-01": {"rto": 30, "wrt": 15, "data_copy": 1440}
+ },
+ "sites": [
+  {"site": "mirrored", "what": "a full copy that runs all the time", "ready": 5, "data_loss": 1, "cost_egp": 300000},
+  {"site": "hot", "what": "ready equipment with recent data", "ready": 60, "data_loss": 15, "cost_egp": 120000},
+  {"site": "warm", "what": "equipment is there, data and settings must be loaded", "ready": 480, "data_loss": 240, "cost_egp": 45000},
+  {"site": "cold", "what": "a room with power and network, no equipment", "ready": 4320, "data_loss": 1440, "cost_egp": 15000},
+  {"site": "shared", "what": "an agreement with another company to use its site, if it is free", "ready": 2880, "data_loss": 1440, "cost_egp": 8000}
+ ],
+ "targets": {
+  "1": {"mttd": 300, "mttc": 900, "mttr": 14400},
+  "2": {"mttd": 900, "mttc": 3600, "mttr": 28800},
+  "3": {"mttd": 3600, "mttc": 14400, "mttr": 86400}
+ },
+ "csirt": [
+  {"role": "Incident lead", "person": "u-soc", "does": "leads the response and writes the timeline"},
+  {"role": "Technical lead", "person": "u-owner-it", "does": "contains the attack and restores the systems"},
+  {"role": "Privacy and legal", "person": "u-compliance", "does": "decides if it is a personal data breach and sends the notices"},
+  {"role": "Business and communication", "person": "u-owner-shop", "does": "informs customers and staff"},
+  {"role": "Crisis manager", "person": "u-ciso", "does": "approves strong actions and closes the crisis"}
+ ],
+ "escalation": {
+  "high": {"Incident lead": 0, "Technical lead": 15, "Privacy and legal": 30, "Crisis manager": 30, "Business and communication": 60},
+  "medium": {"Incident lead": 0, "Technical lead": 60, "Privacy and legal": 240},
+  "low": {"Incident lead": 0, "Technical lead": 480}
+ }
+}

@@ -4,27 +4,26 @@
 3.6: policy documents and AI model register (M08-03, M08-04).
 3.7: risk methods, single points of failure and STRIDE (M10-01, M10-02).
 3.8: API-03 findings and API-04 incidents, live risk (M01-04, M01-05, M10-03, M10-04).
-3.9: treatment, budget and signed decisions (M11)."""
+3.9: treatment, budget and signed decisions (M11).
+3.10: recovery plans and sites, supplier contracts, breach clock, after-action reviews (M12)."""
 from contextlib import contextmanager
 from typing import Literal
 
 from fastapi import Body, FastAPI, File, Form, HTTPException, Path, Query, Response, UploadFile
-from pydantic import BaseModel, SecretStr
+from pydantic import BaseModel, SecretStr, StrictInt
 
-from grc.compliance import Compliance
 from grc.conflicts import find_conflicts
+from grc.continuity import check_plan
 from grc.ingest import MAX_BYTES, ingest, save_upload
 from grc.knowledge import UPLOADS, load_frameworks, prepare
-from grc.live import LiveRisk, Rejected, stored_evidence
+from grc.live import Rejected
 from grc.mapping import Mapper
-from grc.policies import PolicyWriter
 from grc.registry import Registry
 from grc.reviews import REVIEWS, Reviews
-from grc.risk import RiskRegister
 from grc.search import build_index
-from grc.signoff import FOLDER, Decisions
-from grc.threat_model import ThreatModel
-from grc.treatment import Treatment
+from grc.signoff import FOLDER
+from grc.sla import audit_sla
+from grc.workspace import build
 
 
 @contextmanager
@@ -46,13 +45,35 @@ class Decision(BaseModel):
 
 
 class Request(BaseModel):
-    kind: Literal["treat", "accept", "exception", "policy"]
+    kind: Literal["treat", "accept", "exception", "policy", "review"]
     target: str
     by: str
     reason: str
     strategy: str = ""
     asset: str = ""
     until: str = ""
+
+
+class Plan(BaseModel):
+    asset_id: str
+    rto: StrictInt
+    wrt: StrictInt
+    data_copy: StrictInt
+
+
+class Breach(BaseModel):
+    asset_id: str
+    what: str
+    by: str
+    aware_utc: str | None = None
+    people_affected: int | None = None
+    high_risk: bool = True
+
+
+class Sent(BaseModel):
+    clause: str
+    by: str
+    at_utc: str | None = None
 
 
 class Signature(BaseModel):
@@ -70,13 +91,9 @@ def create_app(registry=None, frameworks=None, index=None, uploads=UPLOADS, revi
     index = index or build_index(frameworks)
     mapper = Mapper(frameworks, index)
     reviews = Reviews(mapper, reviews_file)
-    compliance = Compliance(mapper, registry, **(stored_evidence(live_file) if live_file else {}))
-    writer = PolicyWriter(compliance)
-    register = RiskRegister(list(compliance.risks.values()))
-    live = LiveRisk(compliance, register, live_file)
-    treatment = Treatment(live)
-    decisions = Decisions(live, writer, decisions_folder)
-    threats = ThreatModel(registry, compliance.findings, compliance.incidents)
+    w = build(mapper, registry, live_file=live_file, folder=decisions_folder)
+    compliance, writer, register, live = w.compliance, w.writer, w.register, w.live
+    treatment, decisions, threats = w.treatment, w.decisions, w.threats
     app = FastAPI(title="GRC platform (CNC 419)", version="1.0")
 
     @app.get("/api/v1/assets/profile", summary="API-01: asset criticality for the Red and Blue Teams")
@@ -222,12 +239,59 @@ def create_app(registry=None, frameworks=None, index=None, uploads=UPLOADS, revi
                 return decisions.accept(r.target, r.by, r.reason, r.until)
             if r.kind == "exception":
                 return decisions.exception(r.target, r.asset, r.by, r.reason, r.until)
+            if r.kind == "review":
+                return decisions.review(r.target, r.by, r.reason)
             return decisions.policy(r.target, r.by, r.reason)
 
     @app.post("/api/v1/decisions/{decision_id}/signature", summary="The CISO or the risk owner approves or rejects, with a passphrase")
     def sign(decision_id: str, x: Signature):
         with refusals():
             return decisions.sign(decision_id, x.by, x.passphrase.get_secret_value(), x.approve, x.rationale)
+
+    @app.get("/api/v1/recovery", summary="Every recovery plan: RTO + WRT <= MTD, and data copy <= RPO on its own")
+    def recovery():
+        return w.continuity.analysis()
+
+    @app.post("/api/v1/recovery/check", summary="Would this plan be allowed? 422 when RTO + WRT is more than the MTD")
+    def check(p: Plan):
+        with refusals():
+            if p.asset_id not in registry.assets:
+                raise ValueError(f"unknown asset {p.asset_id}")
+            return check_plan(registry.assets[p.asset_id], p.rto, p.wrt, p.data_copy)
+
+    @app.get("/api/v1/recovery/sites", summary="Cold, warm, hot, mirrored or shared site for every system")
+    def sites(budget: int | None = Query(None, ge=0)):
+        return w.continuity.recommend_sites(budget)
+
+    @app.post("/api/v1/sla", summary="Upload a supplier contract (PDF or text): vague and missing terms")
+    def sla(file: UploadFile = File(), asset_id: str | None = Form(None)):
+        with refusals():
+            if asset_id and asset_id not in registry.assets:
+                raise ValueError(f"unknown asset {asset_id}")
+            return audit_sla(file.file.read(MAX_BYTES + 1), registry.assets.get(asset_id))
+
+    @app.get("/api/v1/breaches", summary="Personal data breaches with the time left for every notice")
+    def list_breaches():
+        return [{**b, "clock": w.breaches.clock(b)} for b in w.breaches.all()]
+
+    @app.post("/api/v1/breaches", status_code=201, summary="A person says that this is a personal data breach: the clock starts")
+    def open_breach(b: Breach):
+        with refusals():
+            row = w.breaches.open(b.asset_id, b.what, b.by, b.aware_utc, b.people_affected, b.high_risk)
+            return {**row, "clock": w.breaches.clock(row), "draft": w.breaches.draft(row)}
+
+    @app.post("/api/v1/breaches/{breach_id}/sent", summary="A person sent this notice")
+    def sent(breach_id: str, s: Sent):
+        with refusals():
+            row = w.breaches.mark_sent(breach_id, s.clause, s.by, s.at_utc)
+            return {**row, "clock": w.breaches.clock(row)}
+
+    @app.get("/api/v1/incidents/{incident_id}/review", summary="The after-action review of one incident")
+    def review_of(incident_id: str):
+        with refusals():
+            full_id = w.reviews.find(incident_id)["incident_id"]
+            approval = decisions.review_approvals().get(full_id)
+            return {**w.reviews.review(full_id), "signed": bool(approval), "markdown": w.reviews.markdown(full_id, approval)}
 
     @app.get("/api/v1/dependencies", summary="Single points of failure and recovery times that contradict each other")
     def dependencies():

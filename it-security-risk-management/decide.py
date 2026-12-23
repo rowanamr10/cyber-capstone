@@ -6,28 +6,22 @@
   python decide.py accept R-03 --by u-owner-shop --until 2027-06-30 --reason "..."
   python decide.py exception CTL-03 AST-LNX-01 --by u-owner-it --until 2027-03-31 --reason "..."
   python decide.py policy ACCESS --by u-owner-it --reason "..."
+  python decide.py review 64156c28 --by u-soc --reason "..."                an after-action review (python incident.py)
   python decide.py approve D-0002 --by u-ciso --reason "..."               also: reject (asks for the passphrase)
 
-accept, exception and policy stay locked until the CISO signs. Use a passphrase that you use nowhere else.
+accept, exception, policy and review stay locked until the CISO signs. Use a passphrase that you use nowhere else.
 """
 import argparse
 from getpass import getpass
 
-from grc.compliance import Compliance
-from grc.knowledge import load_frameworks
-from grc.live import LiveRisk, cli_evidence
-from grc.mapping import Mapper
-from grc.policies import PolicyWriter
-from grc.registry import Registry
-from grc.risk import RiskRegister
-from grc.signoff import Decisions
+from grc.workspace import for_cli
 
 
 def arguments():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = p.add_subparsers(dest="command")
     commands.add_parser("setup").add_argument("user")
-    needs = {"treat": ("risk", "strategy"), "accept": ("risk",), "exception": ("control", "asset"), "policy": ("topic",),
+    needs = {"treat": ("risk", "strategy"), "accept": ("risk",), "exception": ("control", "asset"), "policy": ("topic",), "review": ("incident",),
              "approve": ("decision",), "reject": ("decision",)}
     for name, positions in needs.items():
         c = commands.add_parser(name)
@@ -41,7 +35,7 @@ def arguments():
 
 
 def show(d):
-    what = " ".join(filter(None, (d["kind"], d["target"], d.get("asset"), d.get("strategy"))))
+    what = " ".join(filter(None, (d["kind"], d["target"][:12], d.get("asset"), d.get("strategy"))))
     print(f"{d['decision_id']}  {what:<34} {d['state']:<22} today: {d['today']}")
     print(f"        asked by {d['requested_by']}: {d['reason']}" + (f" (until {d['until']})" if d.get("until") else ""))
     if d.get("signed_by"):
@@ -64,6 +58,8 @@ def run(decisions, a):
         row = decisions.exception(a.control.upper(), a.asset.upper(), a.by, a.reason, a.until)
     elif a.command == "policy":
         row = decisions.policy(f"POL-{a.topic.upper()}", a.by, a.reason)
+    elif a.command == "review":
+        row = decisions.review(a.incident, a.by, a.reason)
     else:
         row = decisions.sign(a.decision.upper(), a.by, getpass(f"Passphrase of {a.by}: "), a.command == "approve", a.reason)
     show(next(d for d in decisions.all() if d["decision_id"] == row["decision_id"]))
@@ -71,8 +67,7 @@ def run(decisions, a):
 
 if __name__ == "__main__":
     args = arguments()
-    compliance = Compliance(Mapper(load_frameworks()), Registry(), **cli_evidence()[0])
-    all_decisions = Decisions(LiveRisk(compliance, RiskRegister(list(compliance.risks.values()))), PolicyWriter(compliance))
+    all_decisions = for_cli().decisions
     try:
         if args.command:
             run(all_decisions, args)
