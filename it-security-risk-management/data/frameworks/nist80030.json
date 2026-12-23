@@ -3,6 +3,7 @@
   "name": "NIST SP 800-30",
   "version": "Rev. 1",
   "kind": "standard",
+  "scope": "all information",
   "source_url": "https://csrc.nist.gov/pubs/sp/800/30/r1/final",
   "note": "Short paraphrase written for this project, not the official wording. Check the official text before relying on it.",
   "requirements": [

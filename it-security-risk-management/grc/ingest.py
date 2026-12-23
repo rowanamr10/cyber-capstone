@@ -19,7 +19,7 @@ SHORT = {"article": "Art.", "section": "Sec.", "clause": "Clause", "rule": "Rule
 HEADING = re.compile(r"^(article|section|clause|rule|requirement)\s+(\d+[a-z]?(?:\.\d+)*)\s*(?:[:.\-–—]\s*(.*))?$", re.I)
 PARAGRAPH = re.compile(r"^(?:(\d{1,2})\.|\((\d{1,2})\))(?:\s+(.*))?$")
 POINT = re.compile(r"^\(([a-z])\)(?:\s+(.*))?$")
-END = re.compile(r"^(annex|schedule|appendix)\b", re.I)
+END = re.compile(r"^(annex|schedule|appendix)(\s+[ivxlc\d]+)?$", re.I)  # a line of its own, not "Annex I shall..."
 SKIP = re.compile(r"^(chapter|title|part)\s+[ivxlc\d]+\b", re.I)
 
 
@@ -71,7 +71,7 @@ def split_clauses(lines):
             continue
         if article is None or SKIP.match(line):
             continue
-        if END.match(line) and len(line) < 60:
+        if END.match(line):
             break
         if article["wants_title"]:
             article["wants_title"] = False

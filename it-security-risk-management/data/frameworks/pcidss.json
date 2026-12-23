@@ -3,6 +3,7 @@
   "name": "PCI DSS",
   "version": "4.0.1",
   "kind": "standard",
+  "scope": "payment card data",
   "source_url": "https://www.pcisecuritystandards.org/document_library/",
   "note": "Short paraphrase written for this project, not the official wording. Check the official text before relying on it.",
   "requirements": [

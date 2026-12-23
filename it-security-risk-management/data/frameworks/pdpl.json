@@ -3,6 +3,7 @@
   "name": "Egypt Personal Data Protection Law",
   "version": "Law No. 151 of 2020",
   "kind": "regulation",
+  "scope": "personal data",
   "source_url": "https://eg.andersen.com/wp-content/uploads/2025/06/Law-No.-151-OF-2020-1.pdf",
   "note": "Short paraphrase written for this project, not the official wording. Check the official text before relying on it. Article 7: the executive regulations (Decision 816 of 2025, Art. 5) read the three days as working days.",
   "requirements": [

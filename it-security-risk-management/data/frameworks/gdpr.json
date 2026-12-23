@@ -3,6 +3,7 @@
   "name": "General Data Protection Regulation",
   "version": "(EU) 2016/679",
   "kind": "regulation",
+  "scope": "personal data",
   "source_url": "https://eur-lex.europa.eu/eli/reg/2016/679/oj",
   "note": "Short paraphrase written for this project, not the official wording. Check the official text before relying on it.",
   "requirements": [

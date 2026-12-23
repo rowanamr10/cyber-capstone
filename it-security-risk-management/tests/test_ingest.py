@@ -5,7 +5,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from grc.api import create_app
-from grc.ingest import ingest, who_must_act
+from grc.ingest import ingest, split_clauses, who_must_act
 from grc.knowledge import FRAMEWORKS, load_frameworks
 from grc.obligations import parse_obligations
 from grc.registry import ROOT
@@ -140,3 +140,9 @@ def test_duties_of_organizations_are_found_in_a_real_law(nis2):
     found = {ref for ref, who in answer.items() if who == "organization"}
     assert found <= right and len(found) >= 45  # of 49
     assert all(answer[ref] == "unclear" for ref in right - found)  # the missed ones ask for a human, not hidden
+
+
+def test_a_sentence_that_starts_a_line_with_annex_does_not_end_the_law():
+    lines = [(1, "Article 1"), (1, "Duties"), (1, "1. Products shall meet the list in"), (1, "Annex I, and be tested."),
+             (1, "2. The provider shall keep records."), (2, "ANNEX I"), (2, "The provider shall ignore this.")]
+    assert [c["ref"] for c in split_clauses(lines)] == ["Art. 1(1)", "Art. 1(2)"]
