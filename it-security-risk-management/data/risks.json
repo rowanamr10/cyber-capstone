@@ -1,0 +1,13 @@
+{
+ "note": "Synthetic. Step 3.7 adds likelihood, impact and score.",
+ "risks": [
+  {"risk_id": "R-01", "title": "Customer data stolen through the online shop", "assets": ["AST-WEB-01"], "controls": ["CTL-01", "CTL-09", "CTL-08", "CTL-11", "CTL-18", "CTL-19", "CTL-17"], "owner": "u-owner-shop"},
+  {"risk_id": "R-02", "title": "Orders of other customers read through the API", "assets": ["AST-API-01"], "controls": ["CTL-01", "CTL-09", "CTL-02", "CTL-11"], "owner": "u-owner-shop"},
+  {"risk_id": "R-03", "title": "Chatbot manipulated into leaking data or misleading customers", "assets": ["AST-BOT-01"], "controls": ["CTL-10", "CTL-09"], "owner": "u-owner-shop"},
+  {"risk_id": "R-04", "title": "Stolen staff accounts used to take over the domain", "assets": ["AST-DC-01"], "controls": ["CTL-03", "CTL-02", "CTL-05", "CTL-16", "CTL-22"], "owner": "u-owner-it"},
+  {"risk_id": "R-05", "title": "Server taken over through a weak login or a missing patch", "assets": ["AST-LNX-01"], "controls": ["CTL-03", "CTL-06", "CTL-07", "CTL-13", "CTL-14", "CTL-05"], "owner": "u-owner-it"},
+  {"risk_id": "R-06", "title": "Attack or data leak not noticed in time", "assets": ["AST-FW-01", "AST-WEB-01"], "controls": ["CTL-04", "CTL-05", "CTL-12", "CTL-16", "CTL-17"], "owner": "u-owner-it"},
+  {"risk_id": "R-07", "title": "Orders and customer data lost after a failure or ransomware", "assets": ["AST-API-01", "AST-LNX-01"], "controls": ["CTL-15", "CTL-13"], "owner": "u-owner-it"},
+  {"risk_id": "R-08", "title": "Fine or lost licence because a legal duty is not met", "assets": ["AST-WEB-01", "AST-BOT-01"], "controls": ["CTL-17", "CTL-18", "CTL-19", "CTL-20", "CTL-21", "CTL-24", "CTL-25", "CTL-23", "CTL-26"], "owner": "u-owner-shop"}
+ ]
+}

@@ -1,0 +1,16 @@
+{
+ "note": "Synthetic. Titles only for now: step 3.6 writes the policy documents and their approval.",
+ "policies": [
+  {"policy_id": "POL-SECURITY", "title": "Information security policy"},
+  {"policy_id": "POL-ACCESS", "title": "Access control policy"},
+  {"policy_id": "POL-LOGGING", "title": "Logging and monitoring policy"},
+  {"policy_id": "POL-VULN", "title": "Vulnerability management policy"},
+  {"policy_id": "POL-DEV", "title": "Secure development policy"},
+  {"policy_id": "POL-AI", "title": "Responsible AI policy"},
+  {"policy_id": "POL-CRYPTO", "title": "Cryptography policy"},
+  {"policy_id": "POL-NETWORK", "title": "Network and system security policy"},
+  {"policy_id": "POL-CONTINUITY", "title": "Backup and continuity policy"},
+  {"policy_id": "POL-INCIDENT", "title": "Incident response policy"},
+  {"policy_id": "POL-PRIVACY", "title": "Personal data protection policy"}
+ ]
+}
