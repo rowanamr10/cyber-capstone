@@ -1,0 +1,21 @@
+{
+  "framework_id": "NIST80030",
+  "name": "NIST SP 800-30",
+  "version": "Rev. 1",
+  "kind": "standard",
+  "source_url": "https://csrc.nist.gov/pubs/sp/800/30/r1/final",
+  "note": "Short paraphrase written for this project, not the official wording. Check the official text before relying on it.",
+  "requirements": [
+    {"ref": "Task 1-1", "title": "Purpose of the assessment", "text": "The purpose of the risk assessment shall be identified, including the decisions it supports."},
+    {"ref": "Task 1-5", "title": "Risk model", "text": "The risk model and analytic approach used in the risk assessment shall be identified."},
+    {"ref": "Task 2-1", "title": "Threat sources", "text": "Threat sources of concern shall be identified and characterized by capability, intent and targeting."},
+    {"ref": "Task 2-2", "title": "Threat events", "text": "Possible threat events, their relevance and the sources that could start them shall be identified."},
+    {"ref": "Task 2-3", "title": "Vulnerabilities", "text": "Vulnerabilities and conditions that affect the likelihood of harm shall be identified."},
+    {"ref": "Task 2-4", "title": "Likelihood", "text": "The likelihood that threat events cause harm shall be determined from the threat sources, the vulnerabilities and the safeguards in place."},
+    {"ref": "Task 2-5", "title": "Impact", "text": "The harm that threat events could cause shall be determined."},
+    {"ref": "Task 2-6", "title": "Risk", "text": "The risk of each threat event shall be determined from its likelihood and its impact."},
+    {"ref": "Task 3-1", "title": "Communicate results", "text": "Risk assessment results shall be communicated to decision makers to support risk responses."},
+    {"ref": "Task 4-1", "title": "Monitor risk factors", "text": "Risk factors shall be monitored continuously so that changes in risk are known."},
+    {"ref": "Task 4-2", "title": "Update the assessment", "text": "The risk assessment shall be updated using the results of the monitoring of risk factors."}
+  ]
+}
