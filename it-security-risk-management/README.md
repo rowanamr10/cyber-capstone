@@ -14,6 +14,8 @@ Setup (from this folder):
     python gaps.py --nuances                                    # enough for one framework, not for another
     python gaps.py --drift                                      # what a Red Team attack broke
     python gaps.py --trace "PCIDSS:6.2.4"                       # clause, control, policy, evidence, risk
+    python policies.py                                          # write policy, standard and procedure documents
+    python policies.py --models                                 # the AI models we use and their checks
     python serve.py        # API on http://127.0.0.1:8000, documentation on /docs
 
 The first search downloads a small language model (about 80 MB) that runs locally.
@@ -56,3 +58,20 @@ the three closest clauses to check by hand. The labels are a first draft: two te
 
 `data/samples/red_findings.json` and `blue_incidents.json` are real outputs of our Red and Blue projects from lab runs.
 Step 3.8 receives them live. A framework that no asset is marked for (NIS2, NIST SP 800-30) is checked on all assets.
+
+## Policy documents and AI models
+
+`policies.py` writes three documents for each of the 11 topics to `out/policies/`:
+
+| Tier | Reader | Content | Source |
+|---|---|---|---|
+| 1 Policy | management | why, and what we commit to, without numbers or technology | `data/policies.json` |
+| 2 Standard | managers | measurable rules, assets, clauses, and the changes that the gap analysis asks for | generated from controls and gaps |
+| 3 Procedure | operators | who, when, numbered steps, record to keep | `data/procedures.json` |
+
+The platform refuses content in the wrong tier, such as a number in a policy or a rule in a procedure. All documents are
+drafts until a person approves them. `python policies.py --draft CTL-02` asks Claude for a new procedure (needs an API key).
+
+`data/ai_models.json` lists the AI models of our three projects and the shop's chatbot. Ten questions are asked about each
+one: data, transfer, privileges, prompt injection, tests and so on. An "ok" that rests on our code names the file and the
+words that prove it, so it turns into a gap when the code changes. ISO/IEC 42001 clauses without a control use these answers.

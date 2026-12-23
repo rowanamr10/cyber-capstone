@@ -1,7 +1,8 @@
 """The GRC web API. 3.1: API-01 (SRS M01-02). 3.2: frameworks and search (M08-01). 3.3: upload (M08-02).
 3.4: mappings, conflicts and human decisions (M09-01, M09-02, E03-01).
-3.5: gaps, drift and traceability (M09-03, M09-04)."""
-from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
+3.5: gaps, drift and traceability (M09-03, M09-04).
+3.6: policy documents and AI model register (M08-03, M08-04)."""
+from fastapi import FastAPI, File, Form, HTTPException, Path, Query, UploadFile
 from pydantic import BaseModel
 
 from grc.compliance import Compliance
@@ -9,6 +10,7 @@ from grc.conflicts import find_conflicts
 from grc.ingest import MAX_BYTES, ingest, save_upload
 from grc.knowledge import UPLOADS, load_frameworks, prepare
 from grc.mapping import Mapper
+from grc.policies import PolicyWriter
 from grc.registry import Registry
 from grc.reviews import REVIEWS, Reviews
 from grc.search import build_index
@@ -29,6 +31,7 @@ def create_app(registry=None, frameworks=None, index=None, uploads=UPLOADS, revi
     mapper = Mapper(frameworks, index)
     reviews = Reviews(mapper, reviews_file)
     compliance = Compliance(mapper, registry)
+    writer = PolicyWriter(compliance)
     app = FastAPI(title="GRC platform (CNC 419)", version="1.0")
 
     @app.get("/api/v1/assets/profile", summary="API-01: asset criticality for the Red and Blue Teams")
@@ -102,5 +105,15 @@ def create_app(registry=None, frameworks=None, index=None, uploads=UPLOADS, revi
             return compliance.trace(clause)
         except KeyError as error:
             raise HTTPException(404, error.args[0]) from error
+
+    @app.get("/api/v1/policies/{policy_id}/{tier}", summary="One generated document: tier 1 policy, 2 standard, 3 procedure")
+    def policy(policy_id: str, tier: int = Path(ge=1, le=3)):
+        if policy_id not in compliance.policies:
+            raise HTTPException(404, f"unknown policy {policy_id}")
+        return {"document_id": writer.ids(policy_id)[tier], "tier": tier, "status": "draft", "markdown": writer.write(policy_id, tier)}
+
+    @app.get("/api/v1/ai-models", summary="The AI models in use and the result of every governance check")
+    def ai_models():
+        return compliance.models.report()
 
     return app

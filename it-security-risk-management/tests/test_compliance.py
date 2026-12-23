@@ -60,7 +60,7 @@ def test_a_control_must_cover_the_assets_of_the_framework(frameworks):
 
 
 def test_nothing_is_called_met_when_the_engine_sees_no_duty(frameworks):
-    assert status(build(frameworks), "GDPR:Art. 22")[0] == "check by hand"
+    assert status(build(frameworks), "GDPR:Art. 5(2)")[0] == "check by hand"
     assert status(build(frameworks), "GDPR:Art. 20")[0] == "not met"
 
 
