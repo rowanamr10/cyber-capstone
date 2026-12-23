@@ -6,9 +6,11 @@ enough to add a framework, which is what "standard-neutral" means.
 import json
 from pathlib import Path
 
+from grc.obligations import parse_obligations
 from grc.registry import ROOT
 
 FRAMEWORKS = ROOT / "data" / "frameworks"
+UPLOADS = ROOT / "out" / "uploads"  # frameworks that a user uploaded (step 3.3)
 
 
 def check_framework(framework):
@@ -27,18 +29,26 @@ def check_framework(framework):
     return problems
 
 
-def load_frameworks(folder=FRAMEWORKS):
-    """All frameworks by id. Every requirement gets an id such as "GDPR:Art. 33(1)" so it can always be traced."""
+def prepare(framework):
+    """Check a framework and give every requirement an id such as "GDPR:Art. 33(1)", so it can always be traced."""
+    problems = check_framework(framework)
+    if problems:
+        raise ValueError("\n  ".join(["Bad framework:", *problems]))
+    for r in framework["requirements"]:
+        r["framework_id"], r["req_id"] = framework["framework_id"], f"{framework['framework_id']}:{r['ref']}"
+        r.setdefault("obligations", parse_obligations(r["text"]))
+    return framework
+
+
+def load_frameworks(*folders):
+    """All frameworks by id. Default: the pre-loaded ones and the uploaded ones."""
     frameworks = {}
-    for path in sorted(Path(folder).glob("*.json")):
-        framework = json.loads(path.read_text(encoding="utf-8"))
-        problems = check_framework(framework)
-        if problems:
-            raise ValueError(f"{path.name}:\n  " + "\n  ".join(problems))
-        fid = framework["framework_id"]
-        for r in framework["requirements"]:
-            r["framework_id"], r["req_id"] = fid, f"{fid}:{r['ref']}"
-        frameworks[fid] = framework
+    for folder in folders or (FRAMEWORKS, UPLOADS):
+        for path in sorted(Path(folder).glob("*.json")):
+            framework = prepare(json.loads(path.read_text(encoding="utf-8")))
+            if framework["framework_id"] in frameworks:
+                raise ValueError(f"{path.name}: {framework['framework_id']} is already loaded")
+            frameworks[framework["framework_id"]] = framework
     return frameworks
 
 

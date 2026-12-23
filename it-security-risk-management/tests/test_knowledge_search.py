@@ -4,10 +4,11 @@ import pytest
 from fastapi.testclient import TestClient
 
 from grc.api import create_app
+from grc.knowledge import FRAMEWORKS as PRELOADED
 from grc.knowledge import all_requirements, load_frameworks
 from grc.search import SearchIndex, build_index
 
-FRAMEWORKS = load_frameworks()
+FRAMEWORKS = load_frameworks(PRELOADED)  # not the uploads of this computer
 
 # question in everyday words -> requirements that answer it
 QUESTIONS = {
@@ -84,7 +85,7 @@ def test_nonsense_finds_nothing(index):
 
 
 def test_search_api():
-    client = TestClient(create_app(index=SearchIndex(FRAMEWORKS)))
+    client = TestClient(create_app(frameworks=FRAMEWORKS, index=SearchIndex(FRAMEWORKS)))
     assert len(client.get("/api/v1/frameworks").json()) == 7
     found = client.get("/api/v1/requirements/search", params={"q": "log retention", "framework": "PCIDSS"}).json()
     assert found[0]["req_id"] == "PCIDSS:10.5.1"

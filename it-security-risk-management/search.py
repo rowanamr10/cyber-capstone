@@ -26,5 +26,6 @@ if __name__ == "__main__":
     else:
         results = build_index(frameworks).search(a.query, a.framework, a.top)
         for r in results:
-            print(f"\n[{r['req_id']}] {r['title']}   (found by {' + '.join(r['found_by'])})\n  {r['text']}")
+            print(f"\n[{r['req_id']}] {r['title']}   (found by {' + '.join(r['found_by'])})"
+                  f"{'  page ' + str(r['page']) if 'page' in r else ''}\n  {r.get('focus', r['text'])}")
         print("\nThese are candidates, not proof that the requirements are equivalent." if results else "Nothing found.")
