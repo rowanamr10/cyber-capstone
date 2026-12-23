@@ -4,6 +4,7 @@
     accept     live with a risk until a date        }
     exception  a control does not apply for a while } locked in PENDING_CISO_APPROVAL until a person signs
     policy     a generated policy topic of step 3.6 }
+    review     an after-action review of step 3.10  }
 
 Who may sign: the CISO. The owner of a risk may also sign an acceptance, but not when the level is high. Nobody signs their
 own request. The platform can recommend, it has no key and cannot sign.
@@ -76,8 +77,9 @@ class Signers:
 
 
 class Decisions:
-    def __init__(self, live, writer, folder=FOLDER):
-        """live: LiveRisk of step 3.8. writer: PolicyWriter of step 3.6."""
+    def __init__(self, live, writer, folder=FOLDER, reviews=None):
+        """live: LiveRisk of step 3.8. writer: PolicyWriter of step 3.6. reviews: AfterAction of step 3.10."""
+        self.reviews = reviews
         self.live, self.writer, self.path = live, writer, folder / "decisions.json"
         self.people = live.compliance.registry.people
         self.signers, self._lock = Signers(self.people, folder), threading.Lock()
@@ -108,7 +110,12 @@ class Decisions:
 
     def policy(self, policy_id, by, reason):
         self._known(self.live.compliance.policies, policy_id, "policy")
-        return self._add({"kind": "policy", "target": policy_id, "text_sha256": self._fingerprint(policy_id)}, by, reason, PENDING)
+        self._learn(_read(self.path, []))
+        return self._add({"kind": "policy", "target": policy_id, "text_sha256": self._fingerprint("policy", policy_id)}, by, reason, PENDING)
+
+    def review(self, incident_id, by, reason):
+        full_id = self.reviews.find(incident_id)["incident_id"]
+        return self._add({"kind": "review", "target": full_id, "text_sha256": self._fingerprint("review", full_id)}, by, reason, PENDING)
 
     def _add(self, what, by, reason, state):
         self._role(by)
@@ -137,6 +144,7 @@ class Decisions:
             raise ValueError("a signature needs a rationale")
         with self._lock:
             rows = _read(self.path, [])
+            self._learn(rows)
             row = self._known({r["decision_id"]: r for r in rows}, decision_id, "decision")
             if row["state"] != PENDING:
                 raise ValueError(f"{decision_id} is not waiting for a signature")
@@ -156,10 +164,24 @@ class Decisions:
 
     def all(self):
         """Every decision with what it is worth today."""
-        return [{**r, "today": self._today(r)} for r in _read(self.path, [])]
+        rows = _read(self.path, [])
+        self._learn(rows)
+        return [{**r, "today": self._today(r)} for r in rows]
+
+    def _learn(self, rows):
+        """Signed reviews write their recommendations into the standards, so those standards need a new approval."""
+        if self.reviews:
+            signed = [r["target"] for r in rows if r["kind"] == "review" and self._today(r) == "valid"]
+            self.writer.lessons = self.reviews.lessons(dict.fromkeys(signed))
 
     def policy_approvals(self):
-        return {r["target"]: r for r in self.all() if r["kind"] == "policy" and r["today"] == "valid"}
+        return self._approved("policy")
+
+    def review_approvals(self):
+        return self._approved("review")
+
+    def _approved(self, kind):
+        return {r["target"]: r for r in self.all() if r["kind"] == kind and r["today"] == "valid"}
 
     def _today(self, row):
         if row["state"] in (PENDING, "DECIDED"):
@@ -176,7 +198,7 @@ class Decisions:
             now, then = self._residual(row["target"]), row["risk_when_asked"]
             if now["threat"] > then["threat"] or now["weakness"] > then["weakness"]:
                 return f"REVIEW NEEDED: the risk is higher than what was accepted ({then['score']} -> {now['score']})"
-        if row["kind"] == "policy" and row["text_sha256"] != self._fingerprint(row["target"]):
+        if row["kind"] in ("policy", "review") and row["text_sha256"] != self._fingerprint(row["kind"], row["target"]):
             return "REVIEW NEEDED: the text changed"
         return None
 
@@ -185,8 +207,10 @@ class Decisions:
     def _residual(self, risk_id):
         return self.live.scores()[risk_id]["stages"]["residual"]
 
-    def _fingerprint(self, policy_id):
-        texts = [self.writer.write(policy_id, tier) for tier in (1, 2, 3)]
+    def _fingerprint(self, kind, target):
+        if kind == "review":
+            return self.reviews.fingerprint(target)
+        texts = [self.writer.write(target, tier) for tier in (1, 2, 3)]
         return hashlib.sha256("\n".join(texts).encode()).hexdigest()
 
     def _role(self, user_id):

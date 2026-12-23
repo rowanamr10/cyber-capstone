@@ -6,13 +6,12 @@
 """
 import argparse
 
-from grc.compliance import Compliance
 from grc.knowledge import load_frameworks
-from grc.live import LiveRisk, cli_evidence
+from grc.live import cli_evidence
 from grc.mapping import Mapper
 from grc.registry import Registry
-from grc.risk import RiskRegister
-from grc.treatment import STRATEGIES, Treatment
+from grc.treatment import STRATEGIES
+from grc.workspace import build
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -21,8 +20,7 @@ if __name__ == "__main__":
     a = p.parse_args()
 
     evidence, source = cli_evidence()
-    compliance = Compliance(Mapper(load_frameworks()), Registry(), **evidence)
-    treatment = Treatment(LiveRisk(compliance, RiskRegister(list(compliance.risks.values()))))
+    treatment = build(Mapper(load_frameworks()), Registry(), evidence).treatment
     if a.risk and a.risk not in treatment.risks:
         p.error(f"choose one of: {', '.join(treatment.risks)}")
     if a.budget is not None and a.budget < 0:

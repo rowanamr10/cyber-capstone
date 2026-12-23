@@ -9,14 +9,9 @@ import argparse
 import textwrap
 
 from grc.ai_models import ModelRegister
-from grc.compliance import Compliance
-from grc.knowledge import load_frameworks
-from grc.live import LiveRisk, cli_evidence
-from grc.mapping import Mapper
-from grc.policies import FOLDER, PolicyWriter, check_tier
-from grc.registry import ROOT, Registry
-from grc.risk import RiskRegister
-from grc.signoff import Decisions
+from grc.policies import FOLDER, check_tier
+from grc.registry import ROOT
+from grc.workspace import for_cli
 
 
 def say(text, indent=2):
@@ -39,9 +34,8 @@ if __name__ == "__main__":
     p.add_argument("--draft", metavar="CONTROL")
     a = p.parse_args()
 
-    compliance = Compliance(Mapper(load_frameworks()), Registry(), **cli_evidence()[0])
-    writer = PolicyWriter(compliance)
-    approvals = Decisions(LiveRisk(compliance, RiskRegister(list(compliance.risks.values()))), writer).policy_approvals()
+    w = for_cli()
+    compliance, writer, approvals = w.compliance, w.writer, w.decisions.policy_approvals()
     if a.models:
         print_models(ModelRegister(compliance.registry.people, compliance.findings))
     elif a.draft:
