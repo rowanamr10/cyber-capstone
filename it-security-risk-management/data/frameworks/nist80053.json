@@ -3,6 +3,7 @@
   "name": "NIST SP 800-53",
   "version": "Rev. 5",
   "kind": "standard",
+  "scope": "all information",
   "source_url": "https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final",
   "note": "Short paraphrase written for this project, not the official wording. Check the official text before relying on it.",
   "requirements": [

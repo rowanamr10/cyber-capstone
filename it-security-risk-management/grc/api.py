@@ -1,16 +1,31 @@
-"""The GRC web API. 3.1: API-01 (SRS M01-02). 3.2: frameworks and search (M08-01). 3.3: upload (M08-02)."""
+"""The GRC web API. 3.1: API-01 (SRS M01-02). 3.2: frameworks and search (M08-01). 3.3: upload (M08-02).
+3.4: mappings, conflicts and human decisions (M09-01, M09-02, E03-01)."""
 from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
+from pydantic import BaseModel
 
+from grc.conflicts import find_conflicts
 from grc.ingest import MAX_BYTES, ingest, save_upload
 from grc.knowledge import UPLOADS, load_frameworks, prepare
+from grc.mapping import Mapper
 from grc.registry import Registry
+from grc.reviews import REVIEWS, Reviews
 from grc.search import build_index
 
 
-def create_app(registry=None, frameworks=None, index=None, uploads=UPLOADS):
+class Decision(BaseModel):
+    a: str
+    b: str
+    decision: str
+    by: str
+    note: str
+
+
+def create_app(registry=None, frameworks=None, index=None, uploads=UPLOADS, reviews_file=REVIEWS):
     registry = registry or Registry()
     frameworks = frameworks or load_frameworks()
     index = index or build_index(frameworks)
+    mapper = Mapper(frameworks, index)
+    reviews = Reviews(mapper, reviews_file)
     app = FastAPI(title="GRC platform (CNC 419)", version="1.0")
 
     @app.get("/api/v1/assets/profile", summary="API-01: asset criticality for the Red and Blue Teams")
@@ -42,5 +57,30 @@ def create_app(registry=None, frameworks=None, index=None, uploads=UPLOADS):
         index.add(framework)  # searchable immediately
         return {k: framework[k] for k in ("framework_id", "name", "source_sha256", "note", "clause_count")} | {
             "requirement_count": len(framework["requirements"])}
+
+    @app.get("/api/v1/mappings", summary="Every clause of one framework with its counterparts in another")
+    def mappings(source: str, target: str):
+        for name in (source, target):
+            if name not in frameworks:
+                raise HTTPException(404, f"unknown framework {name}")
+        if source == target:
+            raise HTTPException(422, "choose two different frameworks")
+        rows = mapper.map(source, target)
+        for row in rows:
+            reviews.apply(row["matches"])
+        return {"rows": rows, "not_mapped_unclear_who_must_act": mapper.unclear(source)}
+
+    @app.get("/api/v1/conflicts", summary="Obligations that cannot always be met together, for legal review")
+    def conflicts():
+        return reviews.apply(find_conflicts(mapper))
+
+    @app.post("/api/v1/reviews", status_code=201, summary="A person confirms or rejects a mapping or a conflict")
+    def review(d: Decision):
+        try:
+            return reviews.decide(d.a, d.b, d.decision, d.by, d.note)
+        except KeyError as error:
+            raise HTTPException(404, error.args[0]) from error
+        except ValueError as error:
+            raise HTTPException(422, str(error)) from error
 
     return app
