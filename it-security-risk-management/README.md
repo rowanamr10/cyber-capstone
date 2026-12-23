@@ -16,6 +16,12 @@ Setup (from this folder):
     python gaps.py --trace "PCIDSS:6.2.4"                       # clause, control, policy, evidence, risk
     python policies.py                                          # write policy, standard and procedure documents
     python policies.py --models                                 # the AI models we use and their checks
+    python risks.py                                             # the risk register, scored with NIST SP 800-30
+    python risks.py --compare                                   # six methods and our own weights side by side
+    python risks.py --explain R-01                              # every step of every score
+    python risks.py --weights financial=3,legal=2               # choose our own weights
+    python risks.py --spof                                      # single points of failure
+    python risks.py --stride                                    # threat model compared with Red and Blue
     python serve.py        # API on http://127.0.0.1:8000, documentation on /docs
 
 The first search downloads a small language model (about 80 MB) that runs locally.
@@ -75,3 +81,28 @@ drafts until a person approves them. `python policies.py --draft CTL-02` asks Cl
 `data/ai_models.json` lists the AI models of our three projects and the shop's chatbot. Ten questions are asked about each
 one: data, transfer, privileges, prompt injection, tests and so on. An "ok" that rests on our code names the file and the
 words that prove it, so it turns into a gap when the code changes. ISO/IEC 42001 clauses without a control use these answers.
+
+## Risks and threat model
+
+`data/risks.json` holds our estimates from 1 to 5 for each risk: threat, weakness and impact in five areas.
+`data/risk_methods.json` turns them into a score. Every table, weight and limit is there, so an analyst can change it.
+No AI is involved in a score. Compare the levels (low, medium, high) of two methods, never their numbers.
+
+| Method | Table compared with a source? |
+|---|---|
+| NIST SP 800-30 | partly |
+| ISO/IEC 27005 (2018, Annex E) | no, from memory |
+| OCTAVE Allegro | yes, a secondary source |
+| CRAMM | scales yes, table from memory |
+| MEHARI (simplified) | scales yes, grid from memory |
+| EBIOS RM | scales yes, the method leaves the grid to the organization |
+
+Check the tables marked "from memory" against the official documents before the report cites them. The scores are the risk
+with the controls as described today. They do not yet react to Red findings and Blue incidents: that is step 3.8.
+
+`risks.py --spof` follows `depends_on` in `data/enterprise.json`: an asset that others need and that has no second instance
+is a single point of failure. It also shows assets that may be down longer than something that needs them.
+
+`data/threats.json` has one threat per STRIDE category for each type of asset. A Red finding proves a threat only when the
+asset, the STRIDE category and the CWE all match, so the model can also miss one. It misses our attack chain, because it
+lists single threats and not combinations.
