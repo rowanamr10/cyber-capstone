@@ -22,6 +22,7 @@ from loop.gateway import Gateway
 from loop.journal import Journal
 from loop.red import Red
 from loop.scenario import ordinary_customer
+from loop.trace import build as build_trace
 from loop.shop import Shop
 from pipeline import grc, mock_fortigate
 
@@ -119,8 +120,10 @@ class Round:
             finally:
                 red2.close()
                 repaired.close()
+            page = build_trace(self.out)
+            add("GRC", f"trace view written: {page.name}", "rule")
             return {"run_id": self.run_id, "winner": winner, "learned": rule_id, "risks": self.risk_table,
-                    "steps": [r for r in self.journal.rows]}
+                    "trace": page, "steps": [r for r in self.journal.rows]}
         finally:
             if blue:
                 blue.close()

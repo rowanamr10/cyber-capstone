@@ -11,6 +11,7 @@ from loop.blue import Blue
 from loop.gateway import Gateway
 from loop.journal import Journal
 from loop.red import Red
+from loop.trace import build as build_trace
 from loop.shop import ACCOUNTS, TEST_PASSWORD, Shop
 from pipeline import mock_fortigate
 
@@ -137,7 +138,10 @@ class Scenario:
                 times = ", ".join(f"{t['time']} {t['seconds']} s ({t['result']})" for t in review["times"])
                 add("GRC", f"after-action review for {i['target_asset']}: {times}. Draft, a person must sign it", "rule",
                     incident_id=i["incident_id"])
-            return {"run_id": self.run_id, "findings": findings, "incidents": records, "retest": results, "risks": self.risk_table}
+            page = build_trace(self.out)
+            add("GRC", f"trace view written: {page.name}", "rule")
+            return {"run_id": self.run_id, "findings": findings, "incidents": records, "retest": results,
+                    "risks": self.risk_table, "trace": page}
         finally:
             if blue:
                 blue.close()

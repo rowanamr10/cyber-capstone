@@ -172,3 +172,21 @@ def test_two_accounts_exist_for_the_proof(gateway):
     for email in ACCOUNTS.values():
         answer = httpx.post(gateway.url + "/rest/user/login", json={"email": email, "password": TEST_PASSWORD}, trust_env=False)
         assert answer.status_code == 200
+
+
+# ---- the trace view (E07-01) ----
+
+def test_the_trace_links_the_whole_chain_and_marks_the_trust(approved):
+    page = (approved["folder"] / "trace.html").read_text(encoding="utf-8")
+    for stage in ("Asset context", "Red exercise", "Blue alert (XAI)", "SOAR action", "Residual risk", "After-action review"):
+        assert stage in page
+    # the point of E07-01: AI-generated, verified and human-approved are told apart
+    for label in ("verified", "rule", "human-approved", "data"):
+        assert f">{label}</span>" in page
+    assert "R-01" in page and "48" in page and "61" in page  # the risk before and after is on the page
+
+
+def test_the_trace_can_be_rebuilt_for_any_run(approved):
+    from loop.trace import build
+    page = build(approved["folder"])
+    assert page.exists() and page.name == "trace.html"
