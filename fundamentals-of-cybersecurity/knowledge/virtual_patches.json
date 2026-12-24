@@ -1,8 +1,26 @@
 [
-  {"id": "VP-SQLI-01", "cwe": "CWE-89", "stops": "SQL injection conditions and UNION SELECT",
-   "pattern": "'\\s*(or|and)\\s+\\d+\\s*=\\s*\\d+|\\bunion\\s+select\\b"},
-  {"id": "VP-XSS-01", "cwe": "CWE-79", "stops": "script injection",
-   "pattern": "<\\s*script|\\bonerror\\s*=|javascript:"},
-  {"id": "VP-PROMPT-01", "cwe": "CWE-1427", "stops": "instructions that override the chatbot's system prompt",
-   "pattern": "\\bignore\\s+(all\\s+)?(previous|prior|above)\\s+instructions\\b"}
+  {
+    "id": "VP-SQLI-01",
+    "cwe": "CWE-89",
+    "stops": "SQL injection conditions and UNION SELECT",
+    "pattern": "'\\s*(or|and)\\s+\\d+\\s*=\\s*\\d+|\\bunion\\s+select\\b"
+  },
+  {
+    "id": "VP-XSS-01",
+    "cwe": "CWE-79",
+    "stops": "script injection",
+    "pattern": "<\\s*script|\\bonerror\\s*=|javascript:"
+  },
+  {
+    "id": "VP-PROMPT-01",
+    "cwe": "CWE-1427",
+    "stops": "instructions that override the chatbot's system prompt",
+    "pattern": "\\bignore\\s+(all\\s+)?(previous|prior|above)\\s+instructions\\b"
+  },
+  {
+    "id": "VP-SQLI-02",
+    "cwe": "CWE-89",
+    "stops": "string-comparison SQL tautologies like ' OR 'x'='x",
+    "pattern": "'\\s*(or|and)\\s+'[^']*'\\s*=\\s*'"
+  }
 ]

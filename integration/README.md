@@ -9,6 +9,7 @@ The three projects stay in their own folders and still run alone. This folder co
 python -m pip install -r requirements.txt
 python run_loop.py            # stops once and asks for your approval
 python run_drill.py           # breaks the parts one by one and checks what survives
+python run_round.py           # the live Red-evasion vs Blue-adaptation round
 python run_loop.py --stay     # the same, then keeps the GRC dashboard open on http://127.0.0.1:8000/
 python -m pytest -q
 ```
@@ -62,10 +63,30 @@ The shop has no port of its own, so nothing can reach it without passing the gat
 | 3 | Blue finds the attack in the gateway log without looking at the exercise id, explains it, and bans the address. Red tries again and is refused | M01-05 |
 | 4 | A person approves or refuses the virtual patches | M07-02 |
 | 5 | Blue sends every proven attack again. It reports what is blocked and what is still open | M07-04 |
+| 5b | (round) Red adapts the technique, Blue learns a new signature live, GRC risk moves, an unverifiable hit is dropped | E01-01, E02-01 |
 | 6 | GRC lowers only the risks that were really reduced, and drafts the after-action reviews for signature | M01-05, M12-04 |
 
 Every line in the journal says how far it can be trusted: `api` (data between systems), `rule` (fixed code), `tested` (a test
 really ran), `ai` (chosen or written by an LLM), `person` (a human decided).
+
+## The live evasion round
+
+`python run_round.py` runs one round where Red is told to get past Blue's defence and Blue must adapt live.
+
+1. Blue's SQL-injection virtual patch (VP-SQLI-01) is already on.
+2. Red attacks the login and adapts when it is blocked: the original payload, then URL-encoded, then a
+   different technique (a string comparison `' OR 'x'='x'--` instead of `1=1`), varying the timing between tries.
+   The first two are caught; the technique change is a real gap in that one signature, so it reaches the shop.
+3. Blue sees the variant reach the shop with HTTP 200, explains it, **learns** the signature that catches it
+   (VP-SQLI-02) and switches it on, then bans Red's address, all in the same round.
+4. Red tries the winning variant again and is blocked now.
+5. GRC's residual risk moves during the round: R-01 48 -> 61 when the bypass is proven, back to 48 once Blue
+   has learned the patch and contained the source.
+6. The same adaptation is run against a repaired login. It answers HTTP 200 but returns no session, so the
+   verifier refuses it: an apparent exploit that cannot be verified is never reported.
+
+The honesty rule still holds: Red believes a login bypass only when it gets a real session token, never because
+the gateway answered 200.
 
 ## When something fails
 
@@ -96,6 +117,7 @@ The messages, ids and status changes are described in [CONTRACTS.md](CONTRACTS.m
 | `loop/journal.py` | the timed log |
 | `run_drill.py`, `loop/drill.py` | the failure drill |
 | `loop/link.py` | saved profiles and the message queue |
+| `run_round.py`, `loop/round.py`, `loop/evade.py` | the live evasion round |
 | `loop/briefs.py`, `loop/fake_llm.py` | LLM summaries with a fallback, and a stand-in for the provider |
 
 ## Limits
