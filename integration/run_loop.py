@@ -2,6 +2,7 @@
 
   python run_loop.py                   run the closed loop; it asks for your approval in the middle
   python run_loop.py --approve Rowan   the same without the question (for a quick check)
+  python run_loop.py --llm             Claude writes the incident summaries (needs a key, costs money)
   python run_loop.py --stay            keep GRC open afterwards, so you can see the result in the dashboard
 Every run writes its own folder in out/.
 """
@@ -22,6 +23,7 @@ def ask(question):
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--approve", metavar="NAME")
+    p.add_argument("--llm", action="store_true")
     p.add_argument("--stay", action="store_true")
     p.add_argument("--port", type=int, default=8000, help="port of the GRC server")
     a = p.parse_args()
@@ -29,7 +31,10 @@ def main():
     (out / "grc").mkdir(parents=True)
     print("Starting GRC ...")
     server, url = start_grc(out / "grc", a.port)
-    result = Scenario(out, url, (lambda question: a.approve) if a.approve else ask).run()
+    ask_llm = None
+    if a.llm:
+        from pipeline.llm import claude_summarize as ask_llm
+    result = Scenario(out, url, (lambda question: a.approve) if a.approve else ask, ask_llm=ask_llm).run()
 
     moments = list(result["risks"])
     print(f"\nRisk score (0-100)   {''.join(f'{m:>22}' for m in moments)}")

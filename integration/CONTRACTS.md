@@ -6,8 +6,8 @@ The schemas are in `shared/schemas/`. Both the sender and GRC check every messag
 |---|---|---|---|---|
 | API-01 | GRC to Red and Blue | `GET /api/v1/assets/profile` | 200 | |
 | API-02 | Red to Blue | headers `X-Exercise-Run-ID`, `X-Attack-Stage` on every request | | |
-| API-03 | Red to GRC | `POST /api/v1/findings` | 201 new, 200 already known | 422 with the reason |
-| API-04 | Blue to GRC | `POST /api/v1/incidents` | 201 new, 200 already known or updated | 422 with the reason |
+| API-03 | Red to GRC | `POST /api/v1/findings` | 201 new, 200 already known or older than what we know | 422 with the reason |
+| API-04 | Blue to GRC | `POST /api/v1/incidents` | 201 new, 200 already known, updated, or older than what we know | 422 with the reason |
 
 ## Who owns what
 
@@ -26,7 +26,14 @@ The schemas are in `shared/schemas/`. Both the sender and GRC check every messag
 | `finding_id` (UUID) | Red | one proven weakness in one run |
 | `incident_id` (UUID) | Blue | one incident. For a re-test it is calculated from the `finding_id`, so GRC can match the two |
 
-All times are UTC and end with `Z`.
+All times are UTC and end with `Z`. A time more than 5 minutes in the future is refused.
+
+## Delivery
+
+Every message is delivered at least once. The sender keeps it in `red_queue.json` or `blue_queue.json` until GRC answers 200, 201
+or 422. No answer or 5xx means "try again". Because the ids are stable, a repeated message changes nothing.
+
+GRC keeps the newest status of an incident. Newer means a later `timestamp_utc`, or the same one with a larger `mttr_sec`.
 
 ## Life of a finding and of an incident
 

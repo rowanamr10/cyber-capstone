@@ -49,7 +49,7 @@ def claude_summarize(incident, events, playbooks, client=None):
     except ImportError:
         return None, "anthropic library not installed"
     try:
-        client = client or anthropic.Anthropic()
+        client = client or anthropic.Anthropic(timeout=60, max_retries=1)  # an incident does not wait for ten minutes
         response = client.beta.messages.create(
             model=MODEL,
             max_tokens=16000,

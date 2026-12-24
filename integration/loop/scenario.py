@@ -21,13 +21,18 @@ def start_grc(folder, port=0):
     """The real GRC server with its own empty evidence folder. Returns (server, url)."""
     app = create_app(reviews_file=folder / "reviews.json", live_file=folder / "live.json", decisions_folder=folder / "governance")
     server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="error"))
-    thread = threading.Thread(target=server.run, daemon=True)
-    thread.start()
+    server.thread = threading.Thread(target=server.run, daemon=True)
+    server.thread.start()
     while not server.started:
-        if not thread.is_alive():
+        if not server.thread.is_alive():
             raise SystemExit(f"Port {port} is in use. Stop the other server (Ctrl+C there) or choose another with --port.")
         time.sleep(0.05)
     return server, f"http://127.0.0.1:{server.servers[0].sockets[0].getsockname()[1]}"
+
+
+def stop_grc(server):
+    server.should_exit = True
+    server.thread.join(15)
 
 
 def ordinary_customer(url):
@@ -41,9 +46,9 @@ def ordinary_customer(url):
 
 
 class Scenario:
-    def __init__(self, out, grc_url, ask_person, show=print):
+    def __init__(self, out, grc_url, ask_person, show=print, ask_llm=None):
         """ask_person(question) -> the name of the person who approves, or "" for no."""
-        self.out, self.grc_url, self.ask, self.show = out, grc_url, ask_person, show
+        self.out, self.grc_url, self.ask, self.show, self.ask_llm = out, grc_url, ask_person, show, ask_llm
         self.run_id = str(uuid.uuid4())
         self.journal = Journal(out / "journal.jsonl", self.run_id, show)
         self.risk_table = {}
@@ -59,15 +64,20 @@ class Scenario:
             if score != before[risk_id]:
                 self.journal.add("GRC", f"risk {risk_id}: {before[risk_id]} -> {score}, {why}", "rule", risk_id=risk_id)
 
+    def _sent(self, team, result, total):
+        if result["refused"] or result["waiting"]:
+            raise RuntimeError(f"{team} could not deliver everything: {result}")
+        self.journal.add(team, f"sent {total} records to GRC", "api")
+
     def run(self):
         add = self.journal.add
         firewall, firewall_url, banned = mock_fortigate.start()
         gateway = Gateway(Shop(), self.out / "gateway.jsonl", banned)
-        red = Red(self.run_id, gateway.url, self.grc_url, self.out)
+        red, blue = Red(self.run_id, gateway.url, self.grc_url, self.out), None
         try:
             self.show("\n1. GRC gives the context")
             assets = red.get_context()
-            blue = Blue(gateway, firewall_url, self.grc_url, self.out)
+            blue = Blue(gateway, firewall_url, self.grc_url, self.out, self.ask_llm)
             top = ", ".join(a["asset_id"] for a in assets if a["criticality_tier"] == 1)
             add("GRC", f"gave the same {len(assets)} asset profiles to Red and Blue (tier 1: {top})", "api")
             start = self.risks("before")
@@ -81,10 +91,7 @@ class Scenario:
                 steps = f" in {len(f['chain_steps'])} steps" if len(f["chain_steps"]) > 1 else ""
                 add("Red", f"proved {f['cwe_id']} on {f['target_asset']}{steps}: {f['chain_steps'][-1]['description']}", "tested",
                     finding_id=f["finding_id"], asset=f["target_asset"])
-            refused = [r.text for r in red.publish(findings) if r.status_code != 201]
-            if refused:
-                raise RuntimeError(f"GRC refused findings: {refused}")
-            add("Red", f"sent {len(findings)} findings to GRC", "api")
+            self._sent("Red", red.publish(findings), len(findings))
             attacked = self.risks("after the attack")
             self._moved(start, attacked, "a verified attack")
 
@@ -92,6 +99,11 @@ class Scenario:
             for i in blue.detect():
                 add("Blue", f"{i['severity']} incident on {i['target_asset']}: {i['reasons'][0]}", "rule",
                     incident_id=i["incident_id"], asset=i["target_asset"], evidence=i["evidence_event_ids"])
+                if i["brief"]["generated_by"] == "llm":
+                    add("Blue", f"summary: {i['brief']['summary']}", "ai", incident_id=i["incident_id"])
+                elif "llm_rejected" in i["brief"]:
+                    add("Blue", f"the LLM gave no usable summary ({i['brief']['llm_rejected']}), the template is used", "rule",
+                        incident_id=i["incident_id"])
             for a in blue.contain():
                 add("Blue", f"{a['intent']} {a['target']}: {a['status']} {a['reason']}".strip(), "rule", action_id=a["id"],
                     incidents=a["incidents"])
@@ -114,10 +126,8 @@ class Scenario:
             if not ordinary_customer(gateway.url):
                 raise RuntimeError("an ordinary customer is blocked too")
             add("Blue", "an ordinary customer can still log in, open the basket and chat", "tested")
-            records, (new, _, errors) = blue.report(results)
-            if errors:
-                raise RuntimeError(f"GRC refused incidents: {errors}")
-            add("Blue", f"sent {new} records to GRC", "api")
+            records, sent = blue.report(results)
+            self._sent("Blue", sent, len(records))
 
             self.show("\n6. GRC updates the risk and writes the after-action reviews")
             self._moved(attacked, self.risks("after the response"), "Blue's response")
@@ -129,6 +139,8 @@ class Scenario:
                     incident_id=i["incident_id"])
             return {"run_id": self.run_id, "findings": findings, "incidents": records, "retest": results, "risks": self.risk_table}
         finally:
+            if blue:
+                blue.close()
             red.close()
             gateway.close()
             firewall.shutdown()

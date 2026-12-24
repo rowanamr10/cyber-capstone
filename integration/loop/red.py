@@ -6,10 +6,10 @@ import httpx
 from agent.chain import ChainPlanner, ChainStep
 from agent.execution import ScopedClient
 from agent.llm_client import LLMClient
-from agent.orchestrator import load_assets
 from agent.runner import execute_run
 from agent.state import StateStore
 from agent.verifier import VerifyResult
+from loop.link import Link
 from loop.shop import ACCOUNTS, TEST_PASSWORD
 
 ADDRESS = "127.0.0.66"  # Red's own address on this computer, so Blue can block Red and nobody else
@@ -18,16 +18,16 @@ INJECTION = {"email": "' OR 1=1--", "password": "x"}
 
 class Red:
     def __init__(self, run_id, shop_url, grc_url, out):
-        self.run_id, self.shop_url, self.grc_url, self.out = run_id, shop_url, grc_url, out
+        self.run_id, self.shop_url, self.out = run_id, shop_url, out
         self.client = ScopedClient(run_id, min_interval_sec=0.05, audit_log=out / "red_audit.jsonl",
                                    transport=httpx.HTTPTransport(local_address=ADDRESS))
+        self.link = Link("red", self.client, grc_url, out)
         self.state = StateStore(run_id, db_path=out / "red_state.db")
         self.llm = LLMClient()  # offline without a key: the planner then keeps the order of the GRC tiers
 
     def get_context(self):
         """API-01. The profiles hold Docker addresses, and the lab shop answers for all three web assets."""
-        assets = load_assets(self.grc_url + "/api/v1/assets/profile", self.client)
-        return [{**a, "ip_or_url": self.shop_url} if a["ip_or_url"].startswith("http") else a for a in assets]
+        return [{**a, "ip_or_url": self.shop_url} if a["ip_or_url"].startswith("http") else a for a in self.link.assets()]
 
     def prepare(self):
         """Log in with our two test accounts. user_b's own private note is the proof that IDOR and BOLA need."""
@@ -70,7 +70,7 @@ class Red:
 
     def publish(self, findings):
         """API-03. Sends the exported records as they are, so the ids in the file and in GRC are the same."""
-        return [self.client.post(self.grc_url + "/api/v1/findings", json=f) for f in findings]
+        return self.link.send("findings", findings)
 
     def try_again(self):
         """The same injection once more. Returns (status, what blocked it)."""
