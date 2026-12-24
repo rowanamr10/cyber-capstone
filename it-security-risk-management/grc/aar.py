@@ -34,6 +34,12 @@ class AfterAction:
         return next((f for f in self.live.findings
                      if str(uuid.uuid5(uuid.NAMESPACE_URL, f["finding_id"])) == incident["incident_id"]), None)
 
+    def _seen_by_blue(self, finding):
+        """Blue raised its own incident for the same attack: same exercise, asset and technique."""
+        return any((i["exercise_run_id"], i["target_asset"], i["mitre_technique_id"]) ==
+                   (finding["exercise_run_id"], finding["target_asset"], finding["mitre_technique_id"])
+                   and not self._finding(i) for i in self.live.incidents)
+
     def times(self, incident):
         target = self.targets[str(self.assets[incident["target_asset"]]["criticality_tier"])]
         rows = []
@@ -49,8 +55,9 @@ class AfterAction:
         tier, finding, rows = self.assets[asset_id]["criticality_tier"], self._finding(incident), []
         if finding:
             covered = asset_id in self.compliance.controls["CTL-05"]["assets"]
-            rows.append(("CTL-05", f"An alert shall exist for {finding['cwe_id']} attacks on {asset_id}, because the Red Team was not noticed" if covered
-                         else f"Monitoring shall also cover {asset_id}, because the Red Team was not noticed there"))
+            if not self._seen_by_blue(finding):
+                rows.append(("CTL-05", f"An alert shall exist for {finding['cwe_id']} attacks on {asset_id}, because the Red Team was not noticed" if covered
+                             else f"Monitoring shall also cover {asset_id}, because the Red Team was not noticed there"))
             weaknesses = {finding["cwe_id"], *(s["cwe_id"] for s in finding["chain_steps"])}
             for c in self.compliance.controls.values():
                 if asset_id in c["assets"] and weaknesses & set(c.get("fails_on_cwe", [])):
@@ -77,7 +84,7 @@ class AfterAction:
         done = FINISHED.get(incident["residual_status"], ())
         if finding:
             timeline = [(started, f"Red Team proved it: {finding['chain_steps'][-1]['description']}"),
-                        (detected, f"Blue Team learned of it from the Red Team and tested it again: {incident['residual_status']}")]
+                        (detected, f"Blue Team tested it again: {incident['residual_status']}")]
         else:
             timeline = [(started, "The attack started"), (detected, "Blue Team alert")]
             if "mttc" in done:
@@ -89,7 +96,8 @@ class AfterAction:
         return {"incident_id": incident["incident_id"], "asset": incident["target_asset"], "technique": incident["mitre_technique_id"],
                 "status": incident["residual_status"], "red_finding": finding and finding["finding_id"],
                 "timeline": [{"utc": to_text(t), "what": what} for t, what in timeline],
-                "times": None if finding else self.times(incident), "evidence": incident["explanation"],
+                "times": None if finding else self.times(incident),
+                "seen_by_blue": self._seen_by_blue(finding) if finding else True, "evidence": incident["explanation"],
                 "risks": [{"risk_id": r["risk_id"], "title": r["title"], **{s: r["stages"][s]["score"] for s in r["stages"]}} for r in risks],
                 "recommendations": self.recommendations(incident),
                 "personal_data": "personal" in self.assets[incident["target_asset"]]["data"],
@@ -117,6 +125,8 @@ class AfterAction:
         if r["times"]:
             lines += ["| Time | Seconds | Target | Result |", "|---|---|---|---|"]
             lines += [f"| {t['time']} | {'' if t['finished'] else 'at least '}{t['seconds']} | {t['target']} | {t['result']} |" for t in r["times"]]
+        elif r["seen_by_blue"]:
+            lines.append("The Blue Team noticed this attack itself. The times are in the review of that incident.")
         else:
             lines.append("Not detected by the Blue Team sensors, so there are no times to compare. This is the main lesson.")
         lines += ["", "## Evidence", "", r["evidence"], "", "## Risk (score out of 100)", ""]

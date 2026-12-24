@@ -1,0 +1,3 @@
+-r ../software-security/requirements.txt
+-r ../fundamentals-of-cybersecurity/requirements.txt
+-r ../it-security-risk-management/requirements.txt

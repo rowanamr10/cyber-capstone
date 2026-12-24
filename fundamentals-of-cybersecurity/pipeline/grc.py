@@ -124,6 +124,7 @@ def incident_record(incident, actions, resolved_at=None, now=None):
 def finding_record(result, now=None):
     """The virtual patch result for a Red finding, so GRC can update residual risk."""
     now = now or now_text()
+    seen = "detected" if result.get("detected") else "not detected"  # set by the integrated platform (integration/)
     return {
         "incident_id": str(uuid.uuid5(uuid.NAMESPACE_URL, result["finding_id"])),
         "exercise_run_id": result["exercise_run_id"],
@@ -134,8 +135,8 @@ def finding_record(result, now=None):
         "mttr_sec": 0,
         "containment_action": "none",
         "residual_status": "mitigated" if result["result"] == "blocked" else "open",
-        "explanation": f"Red finding {result['finding_id']} ({result['cwe_id']}), not detected by Blue sensors. "
-                       f"Re-test against simulated virtual patches: {result['result']}; {result['note']}.",
+        "explanation": f"Red finding {result['finding_id']} ({result['cwe_id']}), {seen} by Blue sensors. "
+                       f"Re-test against virtual patches: {result['result']}; {result['note']}.",
         "timestamp_utc": now,
     }
 
