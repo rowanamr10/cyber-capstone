@@ -38,5 +38,15 @@
    "description": "A crontab is changed so the attacker's command keeps running.",
    "keywords": "cron crontab cron_change auditd persistence linux",
    "containment": "isolate_host",
-   "steps": ["Isolate the server", "Inspect and remove unknown cron entries", "Look for dropped files"]}
+   "steps": ["Isolate the server", "Inspect and remove unknown cron entries", "Look for dropped files"]},
+  {"id": "T1190", "name": "Exploit Public-Facing Application", "tactic": "Initial Access",
+   "description": "A web request carries code, such as SQL, that the application runs.",
+   "keywords": "web http login sql injection xss gateway waf",
+   "containment": "block_ip",
+   "steps": ["Block the source address", "Switch on the virtual patch", "Fix the code and test again"]},
+  {"id": "T1059", "name": "Command and Scripting Interpreter: prompt injection", "tactic": "Execution",
+   "description": "Text written by the attacker is followed by the chatbot as an instruction.",
+   "keywords": "chatbot prompt injection llm ignore instructions gateway",
+   "containment": "block_ip",
+   "steps": ["Block the source address", "Switch on the prompt filter", "Separate user text from system instructions"]}
 ]
