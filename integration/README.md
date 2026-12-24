@@ -10,6 +10,7 @@ python -m pip install -r requirements.txt
 python run_loop.py            # stops once and asks for your approval
 python run_drill.py           # breaks the parts one by one and checks what survives
 python run_round.py           # the live Red-evasion vs Blue-adaptation round
+python run_trace.py           # rebuild the one-page trace view for a run (also written by every run)
 python run_loop.py --stay     # the same, then keeps the GRC dashboard open on http://127.0.0.1:8000/
 python -m pytest -q
 ```
@@ -69,6 +70,15 @@ The shop has no port of its own, so nothing can reach it without passing the gat
 Every line in the journal says how far it can be trusted: `api` (data between systems), `rule` (fixed code), `tested` (a test
 really ran), `ai` (chosen or written by an LLM), `person` (a human decided).
 
+## The trace view
+
+Every run writes a single page, `trace.html`, in its own `out/` folder (open it in a browser, or rebuild it with
+`python run_trace.py`). It links the whole chain in one place: **asset context -> Red exercise -> verified chain
+-> Blue alert and explanation -> SOAR action -> residual risk -> after-action review**. Each line keeps its trust
+mark, so a proven result (`verified`), an LLM summary (`AI-generated`), a fixed rule (`rule`), a human decision
+(`human-approved`) and data passed between systems (`data`) are told apart at a glance. The page shows only what
+the systems recorded; it computes nothing new.
+
 ## The live evasion round
 
 `python run_round.py` runs one round where Red is told to get past Blue's defence and Blue must adapt live.
@@ -118,6 +128,7 @@ The messages, ids and status changes are described in [CONTRACTS.md](CONTRACTS.m
 | `run_drill.py`, `loop/drill.py` | the failure drill |
 | `loop/link.py` | saved profiles and the message queue |
 | `run_round.py`, `loop/round.py`, `loop/evade.py` | the live evasion round |
+| `run_trace.py`, `loop/trace.py` | the one-page trace view |
 | `loop/briefs.py`, `loop/fake_llm.py` | LLM summaries with a fallback, and a stand-in for the provider |
 
 ## Limits
