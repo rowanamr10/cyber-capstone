@@ -1,0 +1,10 @@
+*
+!shared
+!software-security
+!fundamentals-of-cybersecurity
+!it-security-risk-management
+**/out
+**/__pycache__
+**/.pytest_cache
+**/.venv
+**/.env

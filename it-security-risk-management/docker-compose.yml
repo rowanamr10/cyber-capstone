@@ -1,0 +1,15 @@
+# docker compose up --build                             the platform on http://127.0.0.1:8000/
+# docker compose run --rm grc python -m pytest -q        the tests
+# docker compose run --rm grc python risks.py --compare  any other command
+services:
+  grc:
+    build:
+      context: ..
+      dockerfile: it-security-risk-management/Dockerfile
+    env_file:
+      - path: .env
+        required: false
+    ports:
+      - "127.0.0.1:8000:8000"   # this computer only, the API has no login
+    volumes:
+      - ./out:/app/it-security-risk-management/out   # decisions, evidence, uploads and the language model stay here
