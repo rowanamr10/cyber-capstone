@@ -76,7 +76,10 @@ def run(w, a):
 
 if __name__ == "__main__":
     args = arguments()
+    w = for_cli()
     try:
-        run(for_cli(), args)
+        run(w, args)
+        if args.command in ("breach", "sent"):
+            w.audit.record("command line", args.by, f"incident {args.command}", "ok")
     except (ValueError, PermissionError) as error:
         raise SystemExit(f"REFUSED: {error}")

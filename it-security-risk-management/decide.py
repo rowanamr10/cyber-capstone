@@ -67,14 +67,17 @@ def run(decisions, a):
 
 if __name__ == "__main__":
     args = arguments()
-    all_decisions = for_cli().decisions
+    w = for_cli()
+    all_decisions = w.decisions
     try:
         if args.command:
             run(all_decisions, args)
+            w.audit.record("command line", getattr(args, "by", None) or args.user, f"decide {args.command}", "ok")
         else:
             rows = all_decisions.all()
             print("No decisions yet." if not rows else f"{len(rows)} decisions")
             for d in rows:
                 show(d)
     except (ValueError, PermissionError) as error:
+        w.audit.record("command line", getattr(args, "by", None) or getattr(args, "user", None), f"decide {args.command}", "refused")
         raise SystemExit(f"REFUSED: {error}")

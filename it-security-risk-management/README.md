@@ -30,7 +30,8 @@ Setup (from this folder):
     python recovery.py --sla data/samples/sla_weak.pdf          # vague or missing terms in a supplier contract
     python incident.py                                          # incidents, breach clocks, after-action reviews
     python live.py                                              # live risk (serve.py must run in another window)
-    python serve.py        # API on http://127.0.0.1:8000, documentation on /docs
+    python serve.py                                             # the dashboard and the API: http://127.0.0.1:8000/ and /docs
+    python evaluate.py                                          # measured results, see EVALUATION.md
 
 The first search downloads a small language model (about 80 MB) that runs locally.
 
@@ -187,3 +188,20 @@ allowed downtime with our MTD and lists missing subjects. A flag means that a la
 - When the CISO signs a review, its recommendations appear in the standards of `policies.py`, and those need a new approval.
 
 Plans, site costs, targets and contracts are synthetic. The compliance officer and a lawyer decide what is a breach.
+
+## Dashboard
+
+`python serve.py`, then open http://127.0.0.1:8000/. The page is plain HTML, CSS and JavaScript in `web/` and uses the same API.
+
+| Workspace | Sees | Does |
+|---|---|---|
+| CISO and risk owner | live risks, budget, decisions, recovery, compliance, conflicts, breach clocks | asks for and signs decisions, reviews conflicts |
+| SOC analyst | incidents with MTTD, MTTC and MTTR, breach clocks | sends incidents, reports a breach, opens after-action reviews |
+| Red operator | targets, findings and the Blue Team answer, STRIDE threats | sends findings |
+| Admin | action log, frameworks, people, assets, AI models | uploads a regulation |
+
+The numbers refresh every 5 seconds. Every action through the API is one line in `out/governance/audit.jsonl`: time, workspace,
+person, action, accepted or refused. Texts and passphrases are never logged. `decide.py` and `incident.py` write to the same log.
+
+Choosing a workspace is not a login: names are given, not proven, and a person with access to the files can edit the log. Only a
+signature proves who approved something. A login belongs to the bonus part.

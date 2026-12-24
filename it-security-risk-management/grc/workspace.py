@@ -5,6 +5,7 @@ from grc.aar import AfterAction
 from grc.breach import Breaches
 from grc.compliance import Compliance
 from grc.continuity import Continuity
+from grc.dashboard import Audit
 from grc.knowledge import load_frameworks
 from grc.live import LiveRisk, cli_evidence, stored_evidence
 from grc.mapping import Mapper
@@ -27,7 +28,7 @@ def build(mapper, registry, evidence=None, live_file=None, folder=FOLDER):
     reviews, writer = AfterAction(live, continuity, breaches), PolicyWriter(compliance)
     return SimpleNamespace(compliance=compliance, register=register, live=live, threats=threats, continuity=continuity,
                            breaches=breaches, reviews=reviews, writer=writer, treatment=Treatment(live),
-                           decisions=Decisions(live, writer, folder, reviews))
+                           audit=Audit(folder), decisions=Decisions(live, writer, folder, reviews))
 
 
 def for_cli():

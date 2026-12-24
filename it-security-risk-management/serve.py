@@ -26,5 +26,6 @@ if __name__ == "__main__":
     for a in sorted(registry.assets.values(), key=lambda a: a["criticality_tier"]):
         owner = registry.people[a["owner"]]["name"]
         print(f"  tier {a['criticality_tier']}  {a['asset_id']:<11} {a['name']:<26} owner: {owner}")
-    print(f"\nAPI documentation: http://127.0.0.1:{port}/docs   (Ctrl+C to stop)\n")
+    print(f"\nDashboard:         http://127.0.0.1:{port}/")
+    print(f"API documentation: http://127.0.0.1:{port}/docs   (Ctrl+C to stop)\n")
     uvicorn.run(create_app(registry, live_file=STORE), host="127.0.0.1", port=port, log_level="info")
