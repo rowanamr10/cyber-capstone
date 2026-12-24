@@ -1,6 +1,47 @@
 # IT Security and Risk Management (CNC 419): AI GRC and resilience platform
 
-Setup (from this folder):
+Reads any regulation as a PDF and maps it to the standards we already know, keeps a risk register that moves when the Red Team
+breaks in and the Blue Team answers, chooses the best safeguards for a budget, checks recovery plans, and runs the breach
+clocks. A person signs every important decision.
+
+## Architecture
+
+```
+ regulations (PDF)            company data (synthetic)      Red findings (API-03)   Blue incidents (API-04)
+        |                              |                             |                       |
+ clauses and duties              asset registry                 checks against the shared schemas
+        |                        /     |                             |                       |
+ search (keywords + meaning)    /      |                             +-----------+-----------+
+        |                      /       |                                         |
+ cross-framework mapping      /   risk engine (6 methods) <----- live evidence: planned, inherent, residual
+ conflicts, gaps, drift <----+         |                                         |
+        |                         budget optimizer                    breach clocks, after-action reviews
+ policy, standard, procedure      recovery planning                              |
+        |                              |                                         |
+        +------------------------------+--------------------+--------------------+
+                                                            |
+                      a person signs (Ed25519)  ->  dashboard and API  ->  asset profiles to Red and Blue (API-01)
+```
+
+Data is kept in JSON files: `data/` is the starting point, `out/` is what the platform learns while it runs.
+No AI model decides a score, a budget, a recovery check or an approval.
+
+## Prerequisites
+
+- Python 3.12, or Docker Desktop
+- Optional: a Claude API key for `--llm` and `--draft` (see `.env.example`). Everything else works without it
+
+## Run with Docker
+
+    docker compose up --build                                   # dashboard and API: http://127.0.0.1:8000/  (Ctrl+C to stop)
+    docker compose run --rm grc python -m pytest -q             # the tests
+    docker compose run --rm grc python risks.py --compare       # any command from the list below
+
+The container keeps its data in the `out/` folder of this project, the same one that is used without Docker.
+
+## Run with Python
+
+From this folder:
 
     python -m pip install -r requirements.txt
     python -m pytest -q
@@ -205,3 +246,56 @@ person, action, accepted or refused. Texts and passphrases are never logged. `de
 
 Choosing a workspace is not a login: names are given, not proven, and a person with access to the files can edit the log. Only a
 signature proves who approved something. A login belongs to the bonus part.
+
+## API
+
+`/docs` on the running server lists every route with its fields. All routes start with `/api/v1`.
+
+| Contract | Direction | Route | Schema |
+|---|---|---|---|
+| API-01 | GRC -> Red and Blue | `GET /assets/profile` | `shared/schemas/asset_profile.schema.json` |
+| API-03 | Red -> GRC | `POST /findings` (JSON or SARIF 2.1.0) | `shared/schemas/finding.schema.json` |
+| API-04 | Blue -> GRC | `POST /incidents` | `shared/schemas/incident.schema.json` |
+
+| Subject | Routes |
+|---|---|
+| Regulations | `GET, POST /frameworks`, `GET /requirements/search`, `/mappings`, `/conflicts`, `POST /reviews` |
+| Compliance | `GET /compliance/gaps`, `/compliance/drift`, `/trace`, `/policies/{policy}/{tier}`, `/ai-models` |
+| Risk | `GET /risks`, `/risks/live`, `/risks/history`, `/dependencies`, `/threats/{asset}` |
+| Treatment | `GET /treatments/{risk}`, `/budget`, `GET, POST /decisions`, `POST /decisions/{id}/signature` |
+| Resilience | `GET /recovery`, `POST /recovery/check`, `GET /recovery/sites`, `POST /sla`, `GET, POST /breaches`, `POST /breaches/{id}/sent`, `GET /incidents/{id}/review` |
+| Dashboard | `GET /workspaces/{role}` |
+
+A record that breaks a schema gets 422, an unknown name 404, a person without the right role or passphrase 403. The same
+finding or incident sent twice is recognised and answered with 200.
+
+## Code map
+
+| File | What it does | SRS |
+|---|---|---|
+| `grc/registry.py`, `data/enterprise.json` | synthetic company, asset profiles, schema checks | M01-01, M01-02 |
+| `grc/live.py` | findings and incidents in, planned, inherent and residual risk out | M01-04, M01-05, M10-03, M10-04 |
+| `grc/dashboard.py`, `web/` | four workspaces, action log | M01-06 |
+| `grc/knowledge.py`, `grc/search.py`, `grc/embedder.py` | loaded frameworks, search by words and meaning | M08-01 |
+| `grc/ingest.py`, `grc/obligations.py` | PDF to clauses, duties, deadlines and page numbers | M08-02 |
+| `grc/policies.py` | policy, standard and procedure | M08-03 |
+| `grc/ai_models.py` | register of AI models | M08-04 |
+| `grc/mapping.py`, `grc/reviews.py`, `grc/llm.py` | mapping with reasons, human review, optional second opinion | M09-01, M09-02 |
+| `grc/compliance.py` | gaps, drift, clause to risk | M09-03, M09-04 |
+| `grc/conflicts.py` | conflicting obligations | E03-01 |
+| `grc/risk.py`, `data/risk_methods.json` | risk methods | M10-01 |
+| `grc/threat_model.py` | single points of failure, STRIDE | M10-02 |
+| `grc/treatment.py` | four strategies, budget | M11-01, M11-02 |
+| `grc/signoff.py` | signed decisions | M11-03 |
+| `grc/continuity.py`, `grc/sla.py` | recovery checks, sites, supplier contracts | M12-01, M12-02 |
+| `grc/breach.py`, `grc/aar.py` | breach clocks, call list, after-action reviews | M12-03, M12-04 |
+
+## Limitations
+
+- The company, amounts, probabilities, recovery plans and contracts are synthetic.
+- The frameworks are short paraphrases of selected clauses, not complete standards. Nothing here is legal advice.
+- On a law that it has never seen, the mapping can miss half of the links ([results](EVALUATION.md)). The labels are our own.
+- Three risk tables still have to be compared with the official documents (see "Risks and threat model").
+- There is no login. Signatures prove an approval, names in the action log do not prove a person.
+- Uploads work for English PDFs with real text and numbered clauses.
+- The optional AI answers were tested with a stand-in, never with the real API.
