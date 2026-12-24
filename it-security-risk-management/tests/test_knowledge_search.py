@@ -3,6 +3,7 @@ import json
 import pytest
 from fastapi.testclient import TestClient
 
+from evaluate import answered
 from grc.api import create_app
 from grc.knowledge import FRAMEWORKS as PRELOADED
 from grc.knowledge import all_requirements, load_frameworks
@@ -10,18 +11,6 @@ from grc.search import SearchIndex, build_index
 
 FRAMEWORKS = load_frameworks(PRELOADED)  # not the uploads of this computer
 
-# question in everyday words -> requirements that answer it
-QUESTIONS = {
-    "who do we have to tell after customer details leak": {"GDPR:Art. 33(1)", "GDPR:Art. 34(1)", "PDPL:Art. 7(1)",
-                                                          "PDPL:Art. 7(2)", "PDPL:Art. 2(5)"},
-    "a customer wants us to wipe everything we know about them": {"GDPR:Art. 17(1)", "PDPL:Art. 2(3)", "PDPL:Art. 4(7)"},
-    "how long to keep audit logs": {"PCIDSS:10.5.1", "NIST80053:AU-11"},
-    "sending customer information to a cloud server in another country": {"GDPR:Art. 44", "PDPL:Art. 14"},
-    "log in with a password and a code from the phone": {"PCIDSS:8.4.2", "ISO27001:A.8.5", "NIST80053:IA-2"},
-    "stop SQL injection in our own code": {"PCIDSS:6.2.4", "ISO27001:A.8.28", "NIST80053:SI-10"},
-    "backup data centre if the main one burns down": {"NIST80053:CP-7", "ISO27001:A.8.14", "ISO27001:A.5.30"},
-    "check that the machine learning model works before release": {"ISO42001:A.6.2.4", "ISO42001:A.6.2.5"},
-}
 
 
 @pytest.fixture(scope="module")
@@ -63,15 +52,10 @@ def test_keyword_search_works_without_the_model():
     assert all(r["found_by"] == ["keyword"] for r in results)
 
 
-def answered(index):
-    """Questions with at least one right clause in the top 5."""
-    return {q for q, answers in QUESTIONS.items() if answers & {r["req_id"] for r in index.search(q, top=5)}}
-
-
 def test_search_by_meaning_answers_more_everyday_questions_than_keywords(index):
     # 7 of 8 against 4 of 8. Known miss: "backup data centre..." finds data backup, not the alternate site.
-    hybrid, keyword = answered(index), answered(SearchIndex(FRAMEWORKS))
-    assert len(hybrid) >= 7 and len(hybrid) > len(keyword)
+    hybrid, keyword = answered(index)[0], answered(SearchIndex(FRAMEWORKS))[0]
+    assert hybrid >= 7 and hybrid > keyword
 
 
 def test_the_same_breach_rule_is_found_in_both_laws(index):

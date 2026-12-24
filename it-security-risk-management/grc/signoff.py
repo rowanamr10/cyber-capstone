@@ -198,6 +198,8 @@ class Decisions:
             now, then = self._residual(row["target"]), row["risk_when_asked"]
             if now["threat"] > then["threat"] or now["weakness"] > then["weakness"]:
                 return f"REVIEW NEEDED: the risk is higher than what was accepted ({then['score']} -> {now['score']})"
+        if row["kind"] == "review" and row["target"] not in [i["incident_id"] for i in self.live.incidents]:
+            return "REVIEW NEEDED: this incident is not in the register now"  # after serve.py --fresh
         if row["kind"] in ("policy", "review") and row["text_sha256"] != self._fingerprint(row["kind"], row["target"]):
             return "REVIEW NEEDED: the text changed"
         return None

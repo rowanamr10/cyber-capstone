@@ -5,20 +5,24 @@
 3.7: risk methods, single points of failure and STRIDE (M10-01, M10-02).
 3.8: API-03 findings and API-04 incidents, live risk (M01-04, M01-05, M10-03, M10-04).
 3.9: treatment, budget and signed decisions (M11).
-3.10: recovery plans and sites, supplier contracts, breach clock, after-action reviews (M12)."""
+3.10: recovery plans and sites, supplier contracts, breach clock, after-action reviews (M12).
+3.11: the dashboard, one workspace per role, and the action log (M01-06)."""
+import json
 from contextlib import contextmanager
 from typing import Literal
 
 from fastapi import Body, FastAPI, File, Form, HTTPException, Path, Query, Response, UploadFile
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, SecretStr, StrictInt
 
 from grc.conflicts import find_conflicts
 from grc.continuity import check_plan
+from grc.dashboard import ROLES, Dashboard
 from grc.ingest import MAX_BYTES, ingest, save_upload
 from grc.knowledge import UPLOADS, load_frameworks, prepare
 from grc.live import Rejected
 from grc.mapping import Mapper
-from grc.registry import Registry
+from grc.registry import ROOT, Registry
 from grc.reviews import REVIEWS, Reviews
 from grc.search import build_index
 from grc.signoff import FOLDER
@@ -94,7 +98,28 @@ def create_app(registry=None, frameworks=None, index=None, uploads=UPLOADS, revi
     w = build(mapper, registry, live_file=live_file, folder=decisions_folder)
     compliance, writer, register, live = w.compliance, w.writer, w.register, w.live
     treatment, decisions, threats = w.treatment, w.decisions, w.threats
+    dashboard = Dashboard(w)
     app = FastAPI(title="GRC platform (CNC 419)", version="1.0")
+
+    @app.middleware("http")
+    async def log_and_protect(request, call_next):
+        """Logs every action (never the content), and lets the page load only our own files."""
+        changes = request.method not in ("GET", "HEAD", "OPTIONS")
+        person = request.headers.get("x-person")  # the dashboard sends it
+        if changes and request.headers.get("content-type", "").startswith("application/json"):
+            try:
+                message = json.loads(await request.body())
+                person = (message.get("by") if isinstance(message, dict) else None) or person
+            except ValueError:
+                pass  # the route itself refuses it
+        response = await call_next(request)
+        if changes:
+            source = ROLES.get(request.headers.get("x-workspace"), "API")
+            w.audit.record(source, str(person)[:60] if person else None, f"{request.method} {request.url.path}"[:200], response.status_code)
+        if not request.url.path.startswith(("/docs", "/redoc")):  # the API documentation loads its script from a CDN
+            response.headers["Content-Security-Policy"] = "default-src 'self'; frame-ancestors 'none'"
+        response.headers["Cache-Control"] = "no-cache"  # a newer page or risk is seen at once
+        return response
 
     @app.get("/api/v1/assets/profile", summary="API-01: asset criticality for the Red and Blue Teams")
     def assets_profile():
@@ -303,4 +328,11 @@ def create_app(registry=None, frameworks=None, index=None, uploads=UPLOADS, revi
             raise HTTPException(404, f"unknown asset {asset_id}")
         return threats.stride(asset_id)
 
+    @app.get("/api/v1/workspaces/{role}", summary="Everything one role needs to see: red, soc, ciso or admin")
+    def workspace(role: str):
+        if role not in ROLES:
+            raise HTTPException(404, f"unknown workspace, use one of: {', '.join(ROLES)}")
+        return dashboard.view(role)
+
+    app.mount("/", StaticFiles(directory=ROOT / "web", html=True))  # last, so the API routes win
     return app

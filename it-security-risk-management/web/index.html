@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GRC platform</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>GRC platform</h1>
+  <nav aria-label="Workspaces"></nav>
+  <label class="acting">Acting as <select id="person"></select></label>
+</header>
+<p class="note">Choosing a workspace is not a login. Every action is checked and logged by the server, and an approval needs the passphrase of the signer.</p>
+<p id="message" role="status"></p>
+<main></main>
+<dialog><form method="dialog"><button>Close</button></form><h2></h2><div class="body"></div></dialog>
+<div id="tip" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>
