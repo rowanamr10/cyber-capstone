@@ -22,7 +22,7 @@ class LLMClient:
         if self.api_key:
             try:
                 import anthropic
-                self._client = anthropic.Anthropic(api_key=self.api_key)
+                self._client = anthropic.Anthropic(api_key=self.api_key, timeout=30, max_retries=1)
             except ImportError:
                 self._client = None  # library missing -> stay offline
 

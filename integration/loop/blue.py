@@ -4,11 +4,13 @@ import uuid
 
 import httpx
 
+from loop.briefs import Briefs
+from loop.link import Link
 from loop.shop import ACCOUNTS, TEST_PASSWORD
 from pipeline import grc, waf
 from pipeline.adapters import default_drivers
 from pipeline.soar import Soar, load_policy
-from pipeline.triage import brief, group_incidents
+from pipeline.triage import group_incidents
 
 ADDRESS = "127.0.0.10"  # Blue's scanner. Blue tests the patches from here, because Red's address is blocked
 TECHNIQUE = {"VP-SQLI-01": "T1190", "VP-XSS-01": "T1190", "VP-PROMPT-01": "T1059"}  # same ids that Red uses
@@ -36,13 +38,17 @@ def web_alerts(events, now=None):
 
 
 class Blue:
-    def __init__(self, gateway, firewall_url, grc_url, out):
-        self.gateway, self.grc_url, self.out = gateway, grc_url, out
-        self.assets = grc.load_assets(grc_url)  # API-01, checked against the contract
+    def __init__(self, gateway, firewall_url, grc_url, out, ask_llm=None):
+        self.gateway, self.out, self.briefs = gateway, out, Briefs(ask_llm)
+        self.client = httpx.Client(trust_env=False, timeout=5)
+        self.link = Link("blue", self.client, grc_url, out)
+        self.assets = self.link.assets()  # API-01, checked against the contract
         self.tiers = {a["asset_id"]: a["criticality_tier"] for a in self.assets}
         # The same policy as the project. Only the addresses differ, because this lab lives on one computer.
         policy = load_policy() | {"lab_network": "127.0.0.0/8",
                                   "protected_ips": {"127.0.0.1": "this computer", ADDRESS: "Blue scanner"}}
+        if self.link.stale_since:  # a system may have become critical since then: a person decides about every host and account
+            policy["auto_tiers"] = []
         self.soar = Soar(default_drivers(firewall_url), policy=policy, assets=self.assets)
         self.incidents = []
 
@@ -50,6 +56,7 @@ class Blue:
         """Detection first, without the exercise tags. The tags are added after it, to link the records."""
         blind = [{k: v for k, v in e.items() if k not in ("exercise_run_id", "attack_stage")} for e in self.gateway.events]
         self.incidents = group_incidents(web_alerts(blind), self.tiers)
+        by_id = {e["event_id"]: {**e, "raw_log": e["request"]} for e in blind}
         run_of = {e["event_id"]: e["exercise_run_id"] for e in self.gateway.events}
         for i in self.incidents:
             # the event numbers start at 1 in every run, so the log they come from is part of the id
@@ -57,7 +64,7 @@ class Blue:
             i["exercise_run_id"] = run_of[i["evidence_event_ids"][0]]
             i["attack_start_utc"] = next(e["timestamp_utc"] for e in self.gateway.events
                                          if e["exercise_run_id"] == i["exercise_run_id"])
-            i["brief"] = brief(i, {})
+            i["brief"] = self.briefs.write(i, by_id)
         return self.incidents
 
     def contain(self):
@@ -105,7 +112,10 @@ class Blue:
         """API-04: the incidents with their times, and the re-test of every finding. Returns the records and what GRC said."""
         records = [grc.incident_record(i, self.soar.actions) for i in self.incidents] + [grc.finding_record(r) for r in results]
         self._save("incidents_api04.json", records)
-        return records, grc.send(records, self.grc_url)
+        return records, self.link.send("incidents", records)
+
+    def close(self):
+        self.client.close()
 
     def _save(self, name, data):
         (self.out / name).write_text(json.dumps(data, indent=1), encoding="utf-8")

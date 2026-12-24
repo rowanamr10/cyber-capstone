@@ -10,7 +10,7 @@ all the evidence each time, so the order of arrival does not matter and the same
 import json
 import threading
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from grc.compliance import UUID
 from grc.registry import ROOT, schema_problems, write_json
@@ -24,6 +24,7 @@ STAGES = ("planned", "inherent", "residual")
 EASY_EXPLOIT = 5     # proven, and it needs no account, no victim and no special conditions
 HARDER_EXPLOIT = 4   # proven, but it needs one of them
 SEEN_ATTACK = 4      # Blue saw the attack reach this technique
+CLOCK_ERROR = timedelta(minutes=5)  # a message may be this far in the future, because clocks differ a little
 REAL_ATTACKER = 5    # threat, when the attack was not one of our own exercises
 
 
@@ -65,6 +66,15 @@ def from_sarif(document, received):
     return records
 
 
+def _moment(text):
+    return datetime.fromisoformat(text.replace("Z", "+00:00"))
+
+
+def version(incident):
+    """Which of two messages about one incident is newer: the time since the alert only grows."""
+    return _moment(incident["timestamp_utc"]), incident["mttr_sec"]
+
+
 def same_weakness(finding):
     """Every Red run gives new ids. This recognises the same weakness in a later run."""
     return finding["target_asset"], finding["stride_category"], tuple(
@@ -97,6 +107,8 @@ class LiveRisk:
             index = next((n for n, i in enumerate(self.incidents) if i["incident_id"] == record["incident_id"]), None)
             if index is not None and self.incidents[index] == record:
                 return self._answer(record["incident_id"], "already known")
+            if index is not None and version(self.incidents[index]) > version(record):
+                return self._answer(record["incident_id"], "older than what we know")  # it was delayed on the way
             before = self.scores()
             if index is None:
                 self.incidents.append(record)
@@ -109,6 +121,8 @@ class LiveRisk:
         problems = schema_problems(record, schema)
         if not problems and record["target_asset"] not in self.compliance.registry.assets:
             problems = [f"unknown asset {record['target_asset']}"]
+        if not problems and _moment(record["timestamp_utc"]) > datetime.now(timezone.utc) + CLOCK_ERROR:
+            problems = ["timestamp_utc is in the future: check the clock of the sender"]
         if problems:
             raise Rejected("; ".join(problems))
 

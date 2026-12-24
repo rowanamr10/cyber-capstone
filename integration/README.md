@@ -8,6 +8,7 @@ The three projects stay in their own folders and still run alone. This folder co
 ```powershell
 python -m pip install -r requirements.txt
 python run_loop.py            # stops once and asks for your approval
+python run_drill.py           # breaks the parts one by one and checks what survives
 python run_loop.py --stay     # the same, then keeps the GRC dashboard open on http://127.0.0.1:8000/
 python -m pytest -q
 ```
@@ -66,6 +67,21 @@ The shop has no port of its own, so nothing can reach it without passing the gat
 Every line in the journal says how far it can be trusted: `api` (data between systems), `rule` (fixed code), `tested` (a test
 really ran), `ai` (chosen or written by an LLM), `person` (a human decided).
 
+## When something fails
+
+`python run_drill.py` really stops GRC, the firewall and the LLM during an exercise, and sends wrong, repeated and late messages.
+
+| Failure | What the platform does |
+|---|---|
+| GRC is down, profiles are needed | the last saved profiles are used and marked with their time. Blue then asks a person before it isolates a host or disables an account, because the tiers may be old. Without saved profiles Red refuses to start |
+| GRC is down, results must be sent | they wait in a file on disk and are sent in order later, also after a restart |
+| The answer of GRC is lost | the message is sent again, GRC recognises the id and changes nothing |
+| Messages arrive twice or in the wrong order | the risk is calculated from all the evidence each time, so the result is the same. An older status never replaces a newer one |
+| A message is wrong (cut JSON, missing field, not verified, unknown asset, time not UTC or in the future) | HTTP 422. The sender puts it aside with the reason and goes on with the next one |
+| The firewall does not answer | the action is `failed`, never "contained", and can be tried again |
+| The LLM does not answer | a fixed template writes the summary at once, the question waits and can be asked again |
+| The LLM invents evidence | its answer is refused, the template stays |
+
 The messages, ids and status changes are described in [CONTRACTS.md](CONTRACTS.md).
 
 ## Files
@@ -78,12 +94,17 @@ The messages, ids and status changes are described in [CONTRACTS.md](CONTRACTS.m
 | `loop/gateway.py` | Blue's gateway: log, bans, virtual patches |
 | `loop/red.py`, `loop/blue.py` | connect the existing Red and Blue code |
 | `loop/journal.py` | the timed log |
+| `run_drill.py`, `loop/drill.py` | the failure drill |
+| `loop/link.py` | saved profiles and the message queue |
+| `loop/briefs.py`, `loop/fake_llm.py` | LLM summaries with a fallback, and a stand-in for the provider |
 
 ## Limits
 
 - The FortiGate is our mock and the shop is our own small target. The chatbot copies the behaviour of a naive model, it is not an LLM.
 - The steps run one after the other so that they can be followed. Blue reads the log after Red has finished, so the detection time
   in this run says nothing about a real company.
+- In the drill the LLM provider is a stand-in that is slow or wrong on purpose. The code that calls it is the real one.
+- The queue is one file per system. A real company would use a message broker.
 - Blue notices the SQL injection and the prompt injection. It does not notice the IDOR and BOLA requests, because they look like
   normal ones. GRC therefore keeps those risks high until the code is fixed.
 - Everything runs in one Python process on one computer, but the systems only exchange data over HTTP, and Red's findings file.

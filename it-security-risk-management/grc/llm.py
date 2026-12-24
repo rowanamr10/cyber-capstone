@@ -54,7 +54,7 @@ def _ask(system, schema, data, client=None):
     """(answer, None) or (None, why there is none). Never raises: no result of the platform depends on it."""
     try:
         import anthropic
-        client = client or anthropic.Anthropic()
+        client = client or anthropic.Anthropic(timeout=60, max_retries=1)
         response = client.beta.messages.create(
             model=MODEL, max_tokens=8000,
             betas=["server-side-fallback-2026-07-01"], fallbacks="default",

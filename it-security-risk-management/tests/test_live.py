@@ -107,6 +107,18 @@ def test_order_and_repetition_do_not_matter(mapper):
     assert all(r == results[0] for r in results)
 
 
+def test_a_delayed_status_does_not_replace_a_newer_one(live):
+    solved = LINUX | {"residual_status": "mitigated", "mttr_sec": LINUX["mttr_sec"] + 60}
+    live.receive_incident(solved)
+    assert live.receive_incident(LINUX)["status"] == "older than what we know"
+    assert live.incidents[-1] == solved
+
+
+def test_a_time_in_the_future_is_refused(live):
+    with pytest.raises(Rejected, match="future"):
+        live.receive_incident(LINUX | {"timestamp_utc": "2099-01-01T00:00:00Z"})
+
+
 def test_a_later_run_replaces_the_same_weakness(live):
     live.receive_findings(SQLI)
     live.receive_incident(retest(SQLI, "mitigated"))

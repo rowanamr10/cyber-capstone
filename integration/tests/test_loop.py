@@ -155,7 +155,7 @@ def test_red_reports_nothing_that_it_could_not_prove(tmp_path):
         findings, _ = red.attack(red.get_context())
         assert [f["cwe_id"] for f in findings] == ["CWE-1427"]  # only the chatbot is still weak
         claim = findings[0] | {"finding_id": "6f1f4c1e-0000-4000-8000-000000000002", "exploit_status": "suspected"}
-        assert red.publish([claim])[0].status_code == 422  # GRC does not trust Red either
+        assert "HTTP 422" in red.publish([claim])["refused"][0]["why"]  # GRC does not trust Red either
     finally:
         red.close()
         gateway.close()
