@@ -13,7 +13,7 @@ from pipeline.soar import Soar, load_policy
 from pipeline.triage import group_incidents
 
 ADDRESS = "127.0.0.10"  # Blue's scanner. Blue tests the patches from here, because Red's address is blocked
-TECHNIQUE = {"VP-SQLI-01": "T1190", "VP-XSS-01": "T1190", "VP-PROMPT-01": "T1059"}  # same ids that Red uses
+TECHNIQUE = {"VP-SQLI-01": "T1190", "VP-SQLI-02": "T1190", "VP-XSS-01": "T1190", "VP-PROMPT-01": "T1059"}  # same ids that Red uses
 STOPS = {r["id"]: r["stops"] for r in waf.RULES}
 
 
@@ -72,6 +72,17 @@ class Blue:
         self._save("soar_actions.json", self.soar.actions)
         return self.soar.actions
 
+    def learn(self, events):
+        """Live adaptation (E02-01): a signature that already catches the variant but is not switched on yet.
+        Blue finds it because the attack reached the shop (HTTP 200) while the enabled patches let it through."""
+        got_through = [e for e in events if e["status"] == 200 and e["host_id"]]
+        for rule in waf.RULES:
+            import re
+            matches = [e for e in got_through if re.search(rule["pattern"], waf.normalise(e["request"]), re.IGNORECASE)]
+            if matches and rule["id"] not in self.gateway.patches:
+                return rule["id"], STOPS.get(rule["id"], rule["id"]), matches
+        return None, None, []
+
     def patches_needed(self, findings):
         """The virtual patches that would stop Red's proven attacks."""
         return sorted({r["rule"] for r in waf.retest(findings) if r["rule"]})
@@ -79,7 +90,8 @@ class Blue:
     def switch_on(self, patches):
         self.gateway.patches.update(patches)
 
-    def retest(self, findings):
+    def retest(self, findings=None, red_findings=None):
+        findings = findings if findings is not None else red_findings
         """M07-04: really send every PoC of Red through the gateway again and see what happens."""
         results = []
         with httpx.Client(base_url=self.gateway.url, transport=httpx.HTTPTransport(local_address=ADDRESS)) as client:
