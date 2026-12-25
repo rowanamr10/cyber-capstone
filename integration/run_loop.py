@@ -3,6 +3,7 @@
   python run_loop.py                   run the closed loop; it asks for your approval in the middle
   python run_loop.py --approve Rowan   the same without the question (for a quick check)
   python run_loop.py --llm             Claude writes the incident summaries (needs a key, costs money)
+  python run_loop.py --grc URL        use a GRC already running (e.g. its Docker container) instead of starting one
   python run_loop.py --stay            keep GRC open afterwards, so you can see the result in the dashboard
 Every run writes its own folder in out/.
 """
@@ -25,12 +26,18 @@ def main():
     p.add_argument("--approve", metavar="NAME")
     p.add_argument("--llm", action="store_true")
     p.add_argument("--stay", action="store_true")
-    p.add_argument("--port", type=int, default=8000, help="port of the GRC server")
+    p.add_argument("--port", type=int, default=8000, help="port of the GRC server to start")
+    p.add_argument("--grc", metavar="URL", help="a GRC already running; do not start one")
     a = p.parse_args()
     out = ROOT / "out" / datetime.now(timezone.utc).strftime("%Y-%m-%d_%H%M%S")
     (out / "grc").mkdir(parents=True)
-    print("Starting GRC ...")
-    server, url = start_grc(out / "grc", a.port)
+    server = None
+    if a.grc:
+        url = a.grc.rstrip("/")
+        print(f"Using the GRC already running at {url}")
+    else:
+        print("Starting GRC ...")
+        server, url = start_grc(out / "grc", a.port)
     ask_llm = None
     if a.llm:
         from pipeline.llm import claude_summarize as ask_llm
@@ -50,7 +57,8 @@ def main():
                 input()
         except (KeyboardInterrupt, EOFError):
             pass
-    server.should_exit = True
+    if server:
+        server.should_exit = True
 
 
 if __name__ == "__main__":

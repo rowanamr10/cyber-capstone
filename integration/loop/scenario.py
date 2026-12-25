@@ -141,7 +141,7 @@ class Scenario:
             page = build_trace(self.out)
             add("GRC", f"trace view written: {page.name}", "rule")
             return {"run_id": self.run_id, "findings": findings, "incidents": records, "retest": results,
-                    "risks": self.risk_table, "trace": page}
+                    "risks": self.risk_table, "trace": page, "blue_incidents": blue.incidents}
         finally:
             if blue:
                 blue.close()
