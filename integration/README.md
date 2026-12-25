@@ -11,6 +11,7 @@ python run_loop.py            # stops once and asks for your approval
 python run_drill.py           # breaks the parts one by one and checks what survives
 python run_round.py           # the live Red-evasion vs Blue-adaptation round
 python run_trace.py           # rebuild the one-page trace view for a run (also written by every run)
+python run_ops.py             # the same loop with roles, a tamper-evident log, AI cost and quality gates
 python run_loop.py --stay     # the same, then keeps the GRC dashboard open on http://127.0.0.1:8000/
 python -m pytest -q
 ```
@@ -69,6 +70,38 @@ The shop has no port of its own, so nothing can reach it without passing the gat
 
 Every line in the journal says how far it can be trusted: `api` (data between systems), `rule` (fixed code), `tested` (a test
 really ran), `ai` (chosen or written by an LLM), `person` (a human decided).
+
+## Roles, audit, AI cost and quality gates
+
+`python run_ops.py` runs the same loop with the operational layer on top.
+
+- **Sign-in and roles (E04-01).** One sign-in point (a simulation, no password) gives each portal a signed token
+  carrying its role: operator, analyst, ciso, auditor. The signature means a token cannot be made up or its role
+  changed. One table (`loop/rbac.py` `MAY`) says who may attack, contain, approve a patch, sign, or read the log,
+  and the same guard checks every system.
+- **Tamper-evident log (E04-01).** Every privileged action is written to an append-only, hash-chained log: each
+  line carries the hash of the line before it. `verify()` re-walks the chain, so changing, removing or re-ordering
+  any earlier line is detected. `run_ops.py` shows the log is intact and that editing one line breaks it.
+- **AI cost (E05-01).** Every model call is metered: tokens, latency and money at a fixed price, per module,
+  against a token budget. The run uses a local stand-in provider (no key, no internet) so the briefs are really
+  written and metered. `over_budget` flags a module that goes past its budget.
+- **Quality gates (E06-01).** Three numbers with stated thresholds decide the release: citation validity (LLM
+  briefs that cite only real evidence), PoC precision (findings that are really verified), and XAI completeness
+  (incidents whose explanation names both evidence and the action). The LLM fallback and queue are in `loop/briefs.py`.
+
+## Standalone and integrated mode (A-04)
+
+Each project still runs on its own with the mock JSON in `shared/mock/` (standalone), and the bonus runs them
+together over HTTP (integrated). GRC can run in its own container:
+
+```powershell
+cd ..\it-security-risk-management
+docker compose up --build         # GRC on http://127.0.0.1:8000
+cd ..\integration
+python run_loop.py --grc http://127.0.0.1:8000
+```
+
+Then Red and Blue talk to the GRC container over HTTP, exactly as three separate services would.
 
 ## The trace view
 
@@ -129,6 +162,9 @@ The messages, ids and status changes are described in [CONTRACTS.md](CONTRACTS.m
 | `loop/link.py` | saved profiles and the message queue |
 | `run_round.py`, `loop/round.py`, `loop/evade.py` | the live evasion round |
 | `run_trace.py`, `loop/trace.py` | the one-page trace view |
+| `run_ops.py`, `loop/ops.py` | roles, audit, AI cost and quality gates |
+| `loop/rbac.py` | sign-in, the permission table and the tamper-evident log |
+| `loop/finops.py`, `loop/gates.py` | AI cost and budget, and the quality gates |
 | `loop/briefs.py`, `loop/fake_llm.py` | LLM summaries with a fallback, and a stand-in for the provider |
 
 ## Limits
