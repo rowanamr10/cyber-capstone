@@ -1,147 +1,101 @@
-"use strict";
-// Shows /api/state. Text only ever goes in with textContent: the records hold attack payloads.
-const $ = (id) => document.getElementById(id);
-const NAMES = { loop: "Closed loop", round: "Evasion round", ops: "Roles, AI cost and gates", lab_up: "Start the lab",
-  lab_red: "Red attacks Juice Shop", lab_blue: "Blue stops the Linux attack", lab_down: "Stop the lab" };
-let shownRun = null;
-let shownCards = "";
+// The shell: sign-in, menus, and which page is open. The pages are in pages/. Every rule lives in the server.
+import { $, act, api, button, capital, closeDialog, el, empty, loading, may, roleWords, session, toast } from "./ui.js";
+import assurance from "./pages/assurance.js";
+import operations, { jobName, jobPanel } from "./pages/operations.js";
+import risk from "./pages/risk.js";
+import treatment from "./pages/treatment.js";
 
-function el(tag, text, className) {
-  const node = document.createElement(tag);
-  if (text !== undefined) node.textContent = text;
-  if (className) node.className = className;
-  return node;
+const PAGES = { ...risk, ...treatment, ...operations, ...assurance };
+const AREAS = [["overview", "Overview"], ["risk", "Risk"], ["treatment", "Treatment"], ["continuity", "Continuity"], ["testing", "Security testing"], ["response", "Response"], ["compliance", "Compliance"], ["assurance", "Assurance"]];
+const pagesOf = (area) => Object.keys(PAGES).filter((id) => id.split("/")[0] === area);
+let state = null, timer, wasRunning = false;
+
+// ---------- pages ----------
+
+function route() {
+  const [id, param] = location.hash.replace(/^#\//, "").split("?");
+  return { id: id in PAGES ? id : "overview", param: param && decodeURIComponent(param) };
 }
 
-function numbers(pairs) {
-  const box = el("div", undefined, "numbers");
-  for (const [value, label] of pairs) {
-    const item = el("div");
-    item.append(el("b", value), el("span", label));
-    box.append(item);
-  }
-  return box;
+function open() {
+  if (!session.me) return;
+  const { id, param } = route(), page = PAGES[id], area = id.split("/")[0], box = el("div", { class: "content" });
+  if ($("#dialog").open) closeDialog();
+  $("#tip").hidden = true;
+  document.title = `${page.title} · Closed Loop`;
+  $("#areas").replaceChildren(...AREAS.map(([a, name]) => el("a", { href: `#/${pagesOf(a)[0]}`, "aria-current": a === area ? "page" : null }, name)));
+  const pages = pagesOf(area);
+  $("#pages").hidden = pages.length < 2;
+  $("#pages").replaceChildren(...pages.map((p) => el("a", { href: `#/${p}`, "aria-current": p === id ? "page" : null }, PAGES[p].title)));
+  $("#areas [aria-current]")?.scrollIntoView({ block: "nearest", inline: "center" });
+  $("#main").replaceChildren(el("div", { class: "head" }, el("h1", {}, page.title), el("p", {}, page.intro)), box);
+  if (page.needs && !may(page.needs)) return box.replaceChildren(empty(`Your role (${roleWords(session.me.access)}) may not read this page. The CISO and the admin may.`));
+  const tools = { param, watch, reload: () => { draw(); } };
+  const draw = () => loading(box, () => page.load(tools), (data) => { const nodes = page.draw(data, tools); setTimeout(showJob); return nodes; });
+  draw();
 }
 
-function table(headers, rows) {
-  const box = el("div", undefined, "scroll"), t = el("table"), head = el("tr");
-  headers.forEach((h) => head.append(el("th", h)));
-  t.append(head);
-  for (const row of rows) {
-    const line = el("tr");
-    row.forEach((c) => line.append(c instanceof Node ? c : el("td", c)));
-    t.append(line);
-  }
-  box.append(t);
-  return box;
+// ---------- the job that runs now ----------
+
+function showJob() {
+  if (!state) return;
+  const { job } = state, panel = $("#job"), now = JSON.stringify([job, session.me.user_id]);
+  if (panel && panel.dataset.shown !== now) { panel.dataset.shown = now; panel.replaceChildren(jobPanel(state)); }
+  document.querySelectorAll("button.job").forEach((b) => { b.classList.toggle("busy", job.running); });
+  $("#running").hidden = !job.running;
+  $("#running").textContent = job.question ? `${jobName(job.name)}: a person must answer` : `${jobName(job.name)} is running`;
+  $("#running").href = job.name?.startsWith("lab") ? "#/testing/targets" : "#/testing/exercises";
 }
 
-function mark(text, kind) {
-  const cell = el("td");
-  cell.append(el("span", text, "state " + kind));
-  return cell;
-}
-
-function link(text, href) {
-  const p = el("p"), a = el("a", text);
-  a.href = href;
-  a.target = "_blank";
-  a.rel = "noopener";
-  p.append(a);
-  return p;
-}
-
-function cards(s) {
-  const now = JSON.stringify([s.run, s.red, s.blue, s.grc, s.ops]);
-  if (now === shownCards) return;
-  shownCards = now;
-  const blocked = new Map(s.blue.retest.map((r) => [r.finding_id, r.result === "blocked"]));
-
-  $("red").replaceChildren(
-    numbers([[s.red.findings.length, "proven attacks"], [new Set(s.red.findings.map((f) => f.target_asset)).size, "assets hit"]]),
-    table(["Weakness", "Asset", "Now"], s.red.findings.map((f) => [f.cwe_id, f.target_asset,
-      blocked.get(f.finding_id) ? mark("blocked", "good") : mark("open", "critical")])),
-    el("p", s.red.alone ? `Alone (last run.py, ${s.red.alone.mode}): ${s.red.alone.findings_exported} verified findings.`
-      : "Alone: run.py has not run on this computer yet.", "note"));
-  if (s.red.juice_shop) {
-    $("red").append(el("p", `Last attack on Juice Shop (Docker): ${s.red.juice_shop.findings_exported} verified ` +
-      `(${Object.keys(s.red.juice_shop.by_cwe).join(", ") || "none"}).`, "note"));
-  }
-
-  const active = s.blue.actions.filter((a) => a.status === "active").length;
-  $("blue").replaceChildren(
-    numbers([[s.blue.incidents.length, "incidents"], [active, "containment active"],
-      [`${[...blocked.values()].filter(Boolean).length}/${blocked.size}`, "attacks blocked in the re-test"]]),
-    table(["Asset", "Technique", "Status"], s.blue.incidents.map((i) => [i.target_asset, i.mitre_technique_id,
-      mark(i.residual_status, i.residual_status === "contained" ? "good" : "warning")])),
-    el("p", s.blue.alone ? `Alone (evaluate.py): F1 ${s.blue.alone.f1}, ${s.blue.alone.stages_noticed} of ${s.blue.alone.stages_total} attack stages noticed.`
-      : "Alone: evaluate.py has not run on this computer yet.", "note"));
-  if (s.blue.page) $("blue").append(link("Open the Blue dashboard", "/blue"));
-
-  $("grc").replaceChildren(
-    table(["Risk", "Planned", "Attacked", "Now"], s.grc.risks.map((r) => [`${r.risk_id} ${r.title}`,
-      r.stages.planned.score, r.stages.inherent.score, r.stages.residual.score])),
-    el("p", "Score 0 to 100. Now = after what Blue really reduced.", "note"));
-  if (s.ops) {
-    $("grc").append(el("p", `Quality gates: ${s.ops.gates.filter((g) => g.pass).length} of ${s.ops.gates.length} passed, release ` +
-      `${s.ops.released ? "approved" : "blocked"}. AI cost $${s.ops.total_cost_usd}.`, "note"));
-  }
-  if (s.grc.url) $("grc").append(link("Open the GRC dashboard", s.grc.url + "/"));
-}
-
-function job(s) {
-  const j = s.job;
-  document.querySelectorAll("[data-job]").forEach((b) => { b.disabled = j.running; });
-  if (j.name) $("job").textContent = `${NAMES[j.name]}: ${j.running ? "running ..." : j.failed ? "FAILED" : "finished"}`;
-  const log = $("log"), text = j.lines.join("\n");
-  if (log.textContent !== text) {
-    log.textContent = text;
-    log.scrollTop = log.scrollHeight;
-  }
-  if (j.question && $("question").hidden) {
-    $("name").value = "";
-    $("question").hidden = false;
-    $("name").focus();
-  }
-  $("question").hidden = !j.question;
-  $("ask").textContent = j.question || "";
-  const up = (on) => (on ? "running" : "stopped");
-  $("lab").textContent = s.lab.docker ? `Docker lab: Juice Shop ${up(s.lab.juice_shop)}, Linux target ${up(s.lab.linux_target)}`
-    : "Docker Desktop is not running (only the Docker lab needs it)";
-}
-
-async function refresh() {
+/** Asks often while a job runs, and refreshes the open page when it ends. */
+async function watch() {
+  clearTimeout(timer);
   try {
-    const s = await (await fetch("/api/state")).json();
-    job(s);
-    cards(s);
-    if (s.run && s.run !== shownRun) {
-      shownRun = s.run;
-      $("run").textContent = `Folder: integration/out/${s.run}`;
-      $("trace").hidden = false;
-      $("trace").src = "/trace?run=" + encodeURIComponent(s.run);
+    state = await api("state");
+    showJob();
+    if (wasRunning && !state.job.running) {
+      toast(state.job.failed ? `${jobName(state.job.name)} failed: ${state.job.lines.at(-1).replace("FAILED: ", "")}` : `${jobName(state.job.name)} is finished.`, state.job.failed);
+      open();
     }
-    $("message").textContent = "";
+    wasRunning = state.job.running;
   } catch (error) {
-    $("message").className = "bad";
-    $("message").textContent = "The dashboard does not answer. Is run_dashboard.py still running?";
+    if (wasRunning) toast(error.message, true);
   }
-  setTimeout(refresh, 1000);
+  timer = setTimeout(watch, wasRunning ? 1000 : 6000);
 }
 
-async function post(path, body) {
-  const answer = await fetch(path, { method: "POST", headers: { "x-dashboard": "1", "content-type": "application/json" },
-    body: JSON.stringify(body || {}) });
-  if (!answer.ok) $("job").textContent = (await answer.json()).detail;
+// ---------- sign-in ----------
+
+const DUTY = { ciso: "Signs decisions, starts exercises, reads the log", risk_owner: "Assesses and treats the risks of their systems", compliance_officer: "Reviews laws and sends breach notices",
+  red_operator: "Attacks the targets and reports what is proven", soc_analyst: "Handles incidents and approves patches", admin: "Reads the log, changes nothing" };
+
+async function signIn() {
+  const { organization, people } = await api("people");
+  $("#top").hidden = $("#foot").hidden = true;
+  document.title = "Sign in · Closed Loop";
+  $("#main").replaceChildren(el("div", { class: "signin" }, el("div", { class: "welcome" }, el("h1", {}, "Closed Loop"), el("p", {}, "Attack it, detect it, contain it, and see what is left of the risk."), el("p", {}, el("b", {}, organization.name), el("br"), organization.note)),
+    el("div", { class: "people" }, el("h2", {}, "Who are you?"), people.map((p) => el("button", { onclick: () => enter(p.user_id) }, el("b", {}, p.name.replace("Demo ", "")), el("span", {}, DUTY[p.role]))),
+      el("p", { class: "note" }, "This is a demo sign-in without a password. The server gives a signed session, and every action is checked against the role and logged."))));
 }
 
-document.querySelectorAll("[data-job]").forEach((b) => b.addEventListener("click", () => {
-  document.querySelectorAll("[data-job]").forEach((x) => { x.disabled = true; });
-  post("/api/jobs/" + b.dataset.job);
-}));
-$("question").addEventListener("submit", (event) => {
-  event.preventDefault();
-  if ($("name").value.trim()) post("/api/answer", { name: $("name").value });
-});
-$("refuse").addEventListener("click", () => post("/api/answer", { name: "" }));
-refresh();
+const enter = (user) => act(async () => { await api("session", { person: user }); await begin(); });
+
+async function begin() {
+  session.me = await api("session");
+  if (!session.me) return signIn();
+  const [{ people, organization }, assets] = await Promise.all([api("people"), api("assets")]);
+  session.people = Object.fromEntries(people.map((p) => [p.user_id, p]));
+  session.assets = Object.fromEntries(assets.map((a) => [a.asset_id, a]));
+  $("#me").replaceChildren(el("span", { class: "demo", title: organization.note }, "Synthetic data"), el("label", {}, el("span", { class: "hidden" }, "Signed in as"),
+    el("select", { onchange: (e) => enter(e.target.value) }, people.map((p) => el("option", { value: p.user_id, selected: p.user_id === session.me.user_id }, p.name.replace("Demo ", ""))))),
+  button("Sign out", null, () => act(async () => { await api("signout", {}); session.me = null; clearTimeout(timer); signIn(); }), "quiet"));
+  $("#foot").textContent = `${organization.name}. ${organization.note}`;
+  $("#top").hidden = $("#foot").hidden = false;
+  open();
+  await watch();
+}
+
+addEventListener("hashchange", () => { open(); scrollTo({ top: 0 }); });
+$("#dialog-close").addEventListener("click", closeDialog);
+$("#dialog").addEventListener("click", (e) => { if (e.target === $("#dialog")) closeDialog(); });
+begin().catch((error) => $("#main").replaceChildren(el("div", { class: "failed", role: "alert" }, el("p", {}, capital(error.message)), el("button", { onclick: () => location.reload() }, "Try again"))));

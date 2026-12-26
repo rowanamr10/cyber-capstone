@@ -13,7 +13,7 @@ python run_round.py           # the live Red-evasion vs Blue-adaptation round
 python run_trace.py           # rebuild the one-page trace view for a run (also written by every run)
 python run_ops.py             # the same loop with roles, a tamper-evident log, AI cost and quality gates
 python run_loop.py --stay     # the same, then keeps the GRC dashboard open on http://127.0.0.1:8000/
-python run_dashboard.py       # one page for all of it: http://127.0.0.1:8080/
+python run_dashboard.py       # the platform with all of it: http://127.0.0.1:8080/
 python -m pytest -q
 ```
 
@@ -21,21 +21,41 @@ It needs no Docker and no internet (GRC downloads its small language model the f
 Every run writes its own folder in `out/`: the timed log (`journal.jsonl`), every request (`gateway.jsonl`), Red's findings,
 Blue's actions and incidents, and the after-action reviews.
 
-## The combined dashboard
+## The platform
 
-`python run_dashboard.py` opens one page with the three projects side by side, the trace of the last run, and buttons.
+`python run_dashboard.py` opens one web application. Everything in it reads and changes one register, so an attack that is
+proven on one page moves the risk score, the threat model, the compliance status and the budget on the others.
+Choose a person of the demo company to sign in. The menu:
 
-| Button | What it runs |
+| Area | Pages |
 |---|---|
-| Closed loop | `run_loop.py`. It stops and asks for your approval on the page |
-| Evasion round | `run_round.py` |
-| Roles, AI cost and gates | `run_ops.py` |
-| Start the lab / Stop the lab | `docker compose` for Juice Shop and for the Linux target and attacker |
-| Red attacks Juice Shop | `run.py --live` of Software Security (needs `python -m playwright install chromium` once) |
-| Blue stops the Linux attack | `live.py --follow out/lab --apply` of Fundamentals of Cybersecurity, and the attack script in the attacker container. About 80 seconds |
+| Overview | risk grid, what waits for a person, how the scores moved, latest changes |
+| Risk | assets and risks, risk assessment (seven methods), STRIDE threat model, risk history |
+| Treatment | four ways to treat a risk, budget optimization, acceptance and approvals with signatures |
+| Continuity | business impact, recovery planning, supplier contracts |
+| Security testing | exercises (closed loop, evasion round, assurance run), findings, live Docker targets |
+| Response | detection, incidents, containment, breach notices, after-action reports |
+| Compliance | frameworks and gaps, mappings and conflicts, policies, AI models |
+| Assurance | evidence trace, access and log, AI cost and quality gates |
 
-One job runs at a time. The three bonus runs use the small built-in shop and need no Docker. The lab attacks use the real
-containers; their results are shown on the page but they are not sent to GRC. The page listens on this computer only.
+How it is built:
+
+- `loop/dashboard.py` answers the pages. Everything under `/api/v1` is answered by the GRC project itself, the same running
+  application that Red and Blue send to.
+- `loop/access.py` checks every request: a signed session, the permission table of `loop/rbac.py`, then a line in the
+  hash-chained log. A change that is not in the table is refused, and nobody can act in the name of another person.
+- `loop/register.py` keeps what people change (new risks, assessments, recovery plans, contracts). The project data in
+  `it-security-risk-management/data/` is not touched.
+- `web/` holds the pages: plain JavaScript modules, no build step and no download. `ui.js` has the parts that every page uses.
+
+The register is kept in `out/platform/`. `python run_dashboard.py --fresh` starts with an empty one and keeps the old folder.
+
+The live targets need Docker. Juice Shop is attacked with `run.py --live` (needs `python -m playwright install chromium`
+once), the Linux server with `live.py --follow out/lab --apply` and the attack script in the attacker container (about 80
+seconds). What they prove goes into the register too. The exercises use a small built-in shop and need no Docker.
+
+Limits: the sign-in is a demo without a password (signing a decision does need a passphrase), the company is synthetic, and
+the platform listens on this computer only.
 
 ## Architecture
 
@@ -182,7 +202,7 @@ The messages, ids and status changes are described in [CONTRACTS.md](CONTRACTS.m
 | `run_ops.py`, `loop/ops.py` | roles, audit, AI cost and quality gates |
 | `loop/rbac.py` | sign-in, the permission table and the tamper-evident log |
 | `loop/finops.py`, `loop/gates.py` | AI cost and budget, and the quality gates |
-| `run_dashboard.py`, `loop/dashboard.py`, `web/` | the combined dashboard |
+| `run_dashboard.py`, `loop/dashboard.py`, `loop/access.py`, `loop/register.py`, `web/` | the platform |
 | `loop/lab.py` | starts the Docker lab and the live attacks |
 | `loop/briefs.py`, `loop/fake_llm.py` | LLM summaries with a fallback, and a stand-in for the provider |
 

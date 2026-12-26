@@ -65,10 +65,17 @@ def main():
     soar = Soar(default_drivers(url), now=lambda: clock[0])
     live = LiveResponder(detector, tiers, soar)
 
+    def save():
+        """After every look, so the actions are on disk even when this program is stopped from outside."""
+        out.mkdir(exist_ok=True)
+        (out / "live_actions.json").write_text(json.dumps(soar.actions, indent=1), encoding="utf-8")
+
     def look(events, starts):
         clock[0] = event_time(events[-1]).replace(tzinfo=timezone.utc)
         report(clock[0].replace(tzinfo=None), *live.step(events), starts, a.apply)
+        save()
 
+    save()
     try:
         if a.follow:
             print(f"Watching {a.follow} (Ctrl+C to stop). Now start the attack.")
@@ -96,8 +103,7 @@ def main():
         print("\nStopped.")
     finally:
         server.shutdown()
-        out.mkdir(exist_ok=True)
-        (out / "live_actions.json").write_text(json.dumps(soar.actions, indent=1), encoding="utf-8")
+        save()
 
 
 if __name__ == "__main__":

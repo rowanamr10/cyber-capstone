@@ -13,15 +13,25 @@ import json
 import secrets
 from datetime import datetime, timezone
 
-# the four portals / roles the handout names, and what each one may do across the three systems
-ROLES = ("operator", "analyst", "ciso", "auditor")
+# the four portals / roles the handout names, and two that the GRC register already has: the owner of a risk and the
+# compliance officer. The table says what each one may do across the whole platform
+ROLES = ("operator", "analyst", "ciso", "auditor", "owner", "officer")
 MAY = {
     "read": ROLES,                                   # everyone may look
     "attack": ("operator",),                         # run the Red exercise and send findings
     "contain": ("analyst",),                         # raise incidents and run SOAR containment
     "approve_patch": ("analyst", "ciso"),            # switch a virtual patch on
-    "sign": ("ciso",),                               # sign a risk decision or an after-action review
+    "sign": ("ciso", "owner"),                       # sign a decision. GRC still refuses an owner when the risk is high
     "export_audit": ("auditor", "ciso"),             # read the whole tamper-evident log
+    "exercise": ("operator", "ciso"),                # start a closed loop, an evasion round or an assurance run
+    "lab": ("operator", "analyst"),                  # start and stop the Docker targets
+    "edit_risk": ("owner", "ciso"),                  # add a risk or assess it again
+    "decide": ("owner", "ciso", "officer", "analyst"),  # ask for a decision
+    "report_breach": ("analyst", "officer", "ciso"),
+    "send_notice": ("officer", "ciso"),
+    "edit_plan": ("owner", "ciso"),                  # change a recovery plan
+    "review_contract": ("owner", "officer", "ciso"),
+    "review_law": ("officer", "ciso"),               # add a regulation, confirm or reject a mapping
 }
 
 
