@@ -1,60 +1,30 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Integrated cybersecurity platform</title>
-<link rel="icon" href="data:,">
-<link rel="stylesheet" href="style.css">
-<style>
-main { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 16px; }
-@media (max-width: 900px) { main { grid-template-columns: minmax(0, 1fr); } }
-.buttons { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
-.buttons h2 { flex: 0 0 90px; margin: 0; align-self: center; }
-#log { margin: 0; max-height: 340px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: 12px/1.5 ui-monospace, Consolas, monospace; }
-#question { border: 2px solid var(--three); border-radius: 8px; padding: 10px 14px; margin: 10px 0; }
-#question[hidden] { display: none; }
-iframe { width: 100%; height: 640px; border: 1px solid var(--line); border-radius: 6px; }
-main a { color: var(--one); }
-.numbers { margin: 8px 0; gap: 8px 28px; }
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Closed Loop</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/web/style.css">
 </head>
 <body>
-<header>
-  <h1>Integrated cybersecurity platform</h1>
-  <span class="note" id="lab"></span>
-</header>
-<p id="message" role="status"></p>
-<main>
-  <section class="wide">
-    <div class="buttons"><h2>Bonus</h2>
-      <button data-job="loop">Closed loop</button>
-      <button data-job="round">Evasion round</button>
-      <button data-job="ops">Roles, AI cost and gates</button>
-      <span class="hint">GRC, Red and Blue together, against the small built-in shop</span>
+  <header id="top" hidden>
+    <div class="bar">
+      <a class="brand" href="#/overview">
+        <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M8.7 26.5A13 13 0 0 1 20 7"/><path d="M31.3 13.5A13 13 0 0 1 20 33"/><circle cx="20" cy="20" r="4"/></svg>
+        <span>Closed Loop</span>
+      </a>
+      <nav id="areas" aria-label="Areas"></nav>
+      <div id="me"></div>
     </div>
-    <div class="buttons"><h2>Docker lab</h2>
-      <button data-job="lab_up">Start the lab</button>
-      <button data-job="lab_red">Red attacks Juice Shop</button>
-      <button data-job="lab_blue">Blue stops the Linux attack</button>
-      <button data-job="lab_down">Stop the lab</button>
-      <span class="hint">the real containers</span>
-    </div>
-    <form id="question" class="fields" hidden>
-      <b id="ask"></b>
-      <label>Your name <input id="name" autocomplete="off" maxlength="60"></label>
-      <button type="submit">Approve</button>
-      <button type="button" id="refuse">Refuse</button>
-    </form>
-    <p class="note" id="job" role="status">Nothing has run since the dashboard started.</p>
-    <pre id="log" tabindex="0" aria-label="Output of the job"></pre>
-  </section>
-  <section><h2>Software Security (Red)</h2><div id="red"></div></section>
-  <section><h2>Fundamentals of Cybersecurity (Blue)</h2><div id="blue"></div></section>
-  <section><h2>IT Security and Risk Management (GRC)</h2><div id="grc"></div></section>
-  <section class="wide"><h2>Trace of the last bonus run</h2><p class="note" id="run">No run yet. Press "Closed loop".</p>
-    <iframe id="trace" title="Trace of the last bonus run" hidden></iframe></section>
-</main>
-<script src="app.js"></script>
+    <nav id="pages" aria-label="Pages of this area"></nav>
+    <a id="running" href="#/testing/exercises" hidden></a>
+  </header>
+  <main id="main" tabindex="-1"></main>
+  <footer id="foot" hidden></footer>
+  <dialog id="dialog" aria-labelledby="dialog-title"><header><h2 id="dialog-title"></h2><button id="dialog-close" class="quiet" aria-label="Close">Close</button></header><div id="dialog-body"></div></dialog>
+  <div id="toast" role="status" hidden></div>
+  <div id="tip" hidden></div>
+  <script type="module" src="/web/app.js"></script>
 </body>
 </html>

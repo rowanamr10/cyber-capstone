@@ -100,6 +100,7 @@ def create_app(registry=None, frameworks=None, index=None, uploads=UPLOADS, revi
     treatment, decisions, threats = w.treatment, w.decisions, w.threats
     dashboard = Dashboard(w)
     app = FastAPI(title="GRC platform (CNC 419)", version="1.0")
+    app.state.parts = w  # the combined platform (integration/) reads and edits the same register
 
     @app.middleware("http")
     async def log_and_protect(request, call_next):

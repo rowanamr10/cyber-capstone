@@ -88,6 +88,7 @@ class Lab:
         if summary["attempts"]["error"]:
             raise RuntimeError("Red could not run every test, see the lines with ! above. If the browser is missing: "
                                "python -m playwright install chromium")
+        return out
 
     def blue(self, show):
         """Blue watches the log of the target while the attacker container works, as in two terminals."""
